@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile and Docker Compose text using predefined static rules. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
+ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
 
 The current implementation reports results with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` statuses. Rule-specific severities are `INFO`, `LOW`, `MEDIUM`, and `HIGH`. Explanations, recommendations, evidence, limitations, and explicit coverage metadata are returned where applicable.
 
@@ -87,7 +87,15 @@ This component analyzes uploaded Compose files in the shared project pipeline. I
 
 Supporting parser and inventory checks are kept separate: `COMPOSE.SUPPORT.FILE_NAME`, `COMPOSE.SUPPORT.SAFE_YAML`, `COMPOSE.SUPPORT.DOCUMENT_COUNT`, `COMPOSE.SUPPORT.IMAGE_OR_BUILD`, and `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`. Parser failures use `COMPOSE.PARSE_ERROR`; missing input uses `COMPOSE.NOT_CHECKED`; analyzer failures use `COMPOSE.ERROR`. Unsafe tags, duplicate keys, recursive keys, excessive aliases, excessive nesting, blank content, and oversized content produce `COMPOSE.PARSE_ERROR` without raw parser details. Environment values and fallback literals are never included in explanations or evidence. No Compose command, container runtime, host file, registry, or network lookup is performed.
 
-### 2.9 Result Formatter
+### 2.9 Static Secret Detector
+
+This component runs as a `ProjectAnalyzer` in the shared project pipeline and scans supported text files with bounded line-based rules. It recognizes `.env` variants, `application.properties`, YAML and JSON configuration, Dockerfile variants, Compose files, GitHub Actions workflows, and common Java, JavaScript, TypeScript, Python, and shell sources. A bounded assignment parser handles quoted keys, multiple assignments on one line, JSON-style objects, legacy Dockerfile `ENV KEY VALUE` syntax, and case-insensitive Dockerfile `ENV`, `ARG`, and `RUN` instructions. Binary, unsupported, and non-text files are reported as unsupported for this module.
+
+The eight primary rules cover password/secret assignments, AWS credentials, API keys and tokens, GitHub personal access tokens, PEM private keys, credentials in connection URLs, sensitive environment fallbacks with literal defaults, and literal sensitive assignments in Dockerfile `ENV`, `ARG`, or `RUN` instructions. Comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values are treated as non-literal or unresolved values; sensitive references produce `SECRET.REFERENCE_NOT_RESOLVED` as `NOT_CHECKED`. Literal dollar-sign passwords, misleading `test`/`your` prefixes, and multiple literal assignments on one line are reported. Compose deduplication applies only to assignments actually covered by `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`; raw token, key, private-key, URL-credential, and fallback patterns are still reported.
+
+No detected or partially exposed credential value is returned. Rule evidence is category-only, such as `password-or-secret (value withheld)`. Processing is limited to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file; limits preserve earlier findings and produce `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage. Dockerfile literal-secret remediation recommends BuildKit secret mounts. The detector never authenticates with detected values, contacts credential providers, validates secrets, or claims that a passing scan proves production readiness.
+
+### 2.10 Result Formatter
 
 This component combines findings into a consistent result structure.
 
@@ -100,7 +108,7 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend uses the Project Input Service, shared pipeline, Dockerfile analyzer, and Compose analyzer where applicable.
+6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, and static secret detection analyzers through the shared pipeline.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 
@@ -112,14 +120,14 @@ The URL Safety Validator blocks requests to localhost, private IP addresses, and
 
 Multipart input is limited by file count, per-file size, total size, path length, and project name length. Paths are normalized and checked for absolute paths, drive letters, traversal segments, empty segments, and control characters.
 
-Dockerfile analysis is limited to static text inspection. Compose analysis is limited to restricted data-only YAML parsing. Uploaded content is never executed, built, or sent to external services.
+Dockerfile analysis is limited to static text inspection. Compose analysis uses restricted data-only YAML parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Uploaded content is never executed, built, persisted by application code, or sent to external services.
 
 ## 5. Scope and Limitations
 
-ShipShape focuses on basic website readiness checks, rule-based Dockerfile analysis, rule-based Docker Compose analysis, and a shared backend pipeline for future analyzers. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, `.dockerignore` rule evaluation, Compose override merging, variable resolution, `env_file` resolution, or a complete security audit. Its results do not guarantee complete website, image, or infrastructure security.
+ShipShape focuses on basic website readiness checks, rule-based Dockerfile and Docker Compose analysis, bounded static secret detection, and a shared backend pipeline for future analyzers. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, `.dockerignore` rule evaluation, Compose override merging, runtime variable resolution, credential validation, or a complete security audit. Its results do not guarantee complete website, image, application, or infrastructure security.
 
-Only Dockerfile and Compose text rules are implemented in the shared project pipeline. Other declared modules are explicitly reported as `NOT_CHECKED`; missing Dockerfile or Compose input is also reported as `NOT_CHECKED` rather than as a pass.
+Dockerfile, Compose, and static secret detection rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
 
 ## 6. Implementation Status
 
-This document describes both the current architecture and the implemented components. The website check, standalone Dockerfile check, multipart project endpoint, shared findings model, coverage reporting, Dockerfile rules, and Compose rules are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.
+The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the three project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.

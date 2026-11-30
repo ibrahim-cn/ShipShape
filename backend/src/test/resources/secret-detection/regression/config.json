@@ -1,0 +1,6 @@
+{
+  "mode": "readonly",
+  "db.password": "SyntheticDbPassword!23",
+  "api.key": "SyntheticApiKey1234567890",
+  "url": "jdbc:postgresql://appuser:SyntheticUrlPass!23@db:5432/appdb"
+}

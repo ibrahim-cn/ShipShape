@@ -38,7 +38,8 @@ public class ProjectAnalysisService {
 
     private static final List<String> LIMITATIONS = List.of(
             "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-            "Only Dockerfile and Docker Compose text rules are currently implemented in the shared project pipeline.",
+            "Only Dockerfile, Docker Compose, and static secret text rules are currently implemented in the shared project pipeline.",
+            "A passing static secret scan does not prove that credentials are valid, active, or that the project is production-ready.",
             "ZIP input and GitHub repository input are not implemented.",
             "Uploaded files are not executed, built, or sent to external services."
     );
@@ -250,8 +251,8 @@ public class ProjectAnalysisService {
                     FindingStatus.NOT_CHECKED,
                     FindingSeverity.LOW,
                     "No uploaded file matched a currently implemented analyzer.",
-                    "Upload a Dockerfile or Compose file to use the implemented static rules.",
-                    "Upload a Dockerfile or Compose file to use the implemented static rules.",
+                    "Upload a Dockerfile, Compose file, configuration, or supported source file to use the implemented static rules.",
+                    "Upload a Dockerfile, Compose file, configuration, or supported source file to use the implemented static rules.",
                     null,
                     null,
                     null,

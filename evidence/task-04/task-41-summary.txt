@@ -1,0 +1,48 @@
+# Task 4.1 Evidence: Focused Secret Detection Corrections
+
+## Scope
+
+Task 4.1 keeps the Task 4 architecture and rule set, then corrects focused static secret-detection defects on branch `feature/task-04-secret-detection`. No new module, branch, commit, push, merge, or reset was created.
+
+## Regression Before Correction
+
+Targeted regression tests were added before the correction and run against the uncorrected implementation:
+
+- Command: `mvn -Dtest=SecretDetectionServiceTest,SecretProjectAnalyzerTest,SecretDetectionIntegrationTest test`
+- Result: `Tests run: 21, Failures: 9, Errors: 0, Skipped: 0`, `BUILD FAILURE`.
+- Confirmed defects: quoted keys, multiple assignments on one line, literal dollar-sign passwords, misleading placeholder prefixes, legacy Dockerfile ENV and BuildKit remediation, mixed literal/reference URLs, Compose pattern preservation, finding-limit coverage, and full-response regression coverage.
+
+## Corrections
+
+- Bounded assignment parser handles quoted keys, JSON-style objects, multiple assignments on one line, non-sensitive keys before sensitive keys, and legacy Dockerfile `ENV KEY VALUE`.
+- Dockerfile instructions are case-insensitive and `ENV`, `ARG`, and `RUN` findings recommend BuildKit secret mounts.
+- Reference detection preserves literal `$` passwords, treats mixed literal/reference values as unresolved, and keeps literal fallback defaults reportable.
+- Placeholder detection is narrow: explicit placeholder hints or example filenames are non-literal, while `test`/`your` prefixes are not automatically placeholders.
+- Compose deduplication applies only to covered environment assignments; recognizable AWS, GitHub, PEM, URL, and fallback patterns remain reportable.
+- Finding-limit handling preserves earlier findings, sets `findingLimitReached`, and emits `SECRET.LIMIT` with incomplete coverage instead of claiming a complete scan.
+- Redaction remains category-only across the complete response, including other analyzer findings, metadata, and errors.
+
+## Automated Verification After Correction
+
+- Targeted regression suite: `Tests run: 23, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`.
+- Full backend suite command: `mvn test`.
+- Full backend result: `Tests run: 180, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`.
+- Frontend command: `npm run build`.
+- Frontend result: exit code `0`; TypeScript check and Vite production build completed successfully.
+
+## Live API Verification
+
+All three fixture projects were submitted through `POST /api/projects/analyze/files` against `http://localhost:8080` with HTTP `200`.
+
+- Risky: overall `FAIL`, `SECRETS` status `FAIL`, `44` findings, all eight primary secret rules, no credential literals.
+- Corrected: overall `WARNING`, `SECRETS` status `NOT_CHECKED`, `32` findings, no literal-value primary secret rules, no credential literals.
+- Regression: overall `FAIL`, `SECRETS` status `FAIL`, `45` findings, all eight primary secret rules, no credential literals.
+- Every synthetic credential value from the service and integration tests was checked against all complete response bodies; none were present.
+- `coverageComplete` remained `false` as expected because unimplemented modules and unresolved references are still reported explicitly.
+
+## Remaining Limitations
+
+- Static pattern detection still cannot prove that a credential is real, valid, active, or currently exposed.
+- External references are not resolved; structured files are parsed with a bounded line-based scanner rather than a full language-specific parser.
+- File, line, and per-file finding limits remain in place; hitting a limit reports incomplete coverage.
+- Detection coverage is limited to the documented supported text formats and does not imply production readiness.

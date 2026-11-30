@@ -1,0 +1,3 @@
+risky overall=FAIL secretsStatus=FAIL implementedSecrets=True findingCount=44 secretRuleCount=8 secretRules=SECRET-001,SECRET-002,SECRET-003,SECRET-004,SECRET-005,SECRET-006,SECRET-007,SECRET-008 credentialLiteralsPresent=False coverageComplete=False
+corrected overall=WARNING secretsStatus=NOT_CHECKED implementedSecrets=True findingCount=32 secretRuleCount=0 secretRules=none credentialLiteralsPresent=False coverageComplete=False
+task-41-regression overall=FAIL secretsStatus=FAIL implementedSecrets=True findingCount=45 secretRuleCount=8 secretRules=SECRET-001,SECRET-002,SECRET-003,SECRET-004,SECRET-005,SECRET-006,SECRET-007,SECRET-008 credentialLiteralsPresent=False coverageComplete=False

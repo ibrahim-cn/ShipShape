@@ -1,0 +1,9 @@
+services:
+  app:
+    image: registry.example.com/app:1.0
+    environment:
+      DB_PASSWORD: SyntheticComposePassword!23
+    build:
+      args:
+        GITHUB_TOKEN: ghp_SYNTHETIC000000000000000000000000000
+        AWS_ACCESS_KEY_ID: AKIASYNTHETIC0000000

@@ -1,0 +1,6 @@
+services:
+  app:
+    image: registry.example.com/app:1.0
+    environment:
+      DB_PASSWORD: SyntheticComposePassword!23
+      API_TOKEN: ${API_TOKEN}

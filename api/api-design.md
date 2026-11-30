@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs the implemented Dockerfile and Docker Compose analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs the implemented Dockerfile, Docker Compose, and static secret-detection analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs the implemented Dockerfile and Docker Compose analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, and static secret detection analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -340,6 +340,11 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Return one standardized finding per rule result with `ruleId`, `category`, `name`, `status`, `severity`, `explanation`, `suggestedAction`, `recommendation`, `filePath`, `lineNumber`, `maskedEvidence`, `serviceIdentifier`, and `limitations`.
 - Analyze Dockerfile files as text and never execute uploaded files, Docker instructions, shell commands, or build tools.
 - Parse Compose files as YAML data with a restricted SnakeYAML configuration; never invoke Docker Compose, container runtimes, network lookups, or host file resolution.
+- Scan supported text files with bounded line-based static secret rules; do not authenticate with, validate, transmit, or persist detected credential values.
+- Parse quoted keys, multiple assignments on one line, JSON-style objects, and legacy Dockerfile `ENV KEY VALUE` syntax; Dockerfile `ENV`, `ARG`, and `RUN` instructions are case-insensitive.
+- Treat comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values as non-literal or unresolved values; literal dollar-sign and misleading `test`/`your` prefixes remain literal credentials.
+- Keep Compose environment assignment findings in `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`; only covered assignments are deduplicated, while raw token, key, private-key, URL-credential, and fallback patterns are still reported by the secret detector.
+- Never include raw or partially exposed credential values in `maskedEvidence`, explanations, limitations, or error messages.
 
 **Compose Static Analysis Rules:**
 
@@ -357,6 +362,23 @@ The abbreviated example shows the field shape; a real response includes all eigh
 | `COMPOSE-010` | Risky Volume Mounts | Host root and sensitive system directories fail or warn by context; named, anonymous, read-only, and ordinary project binds pass with an explicit finding when all evaluated mounts are safe; variables and malformed declarations are `NOT_CHECKED`; Docker socket findings remain in `COMPOSE-005`. | `HIGH` on host root, `MEDIUM` on other risky binds, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 
 Supporting findings are reported separately as `COMPOSE.SUPPORT.FILE_NAME`, `COMPOSE.SUPPORT.SAFE_YAML`, `COMPOSE.SUPPORT.DOCUMENT_COUNT`, `COMPOSE.SUPPORT.IMAGE_OR_BUILD`, and `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`. Parser and missing-input conditions use `COMPOSE.PARSE_ERROR`, `COMPOSE.NOT_CHECKED`, and `COMPOSE.ERROR`. The parser rejects unsafe YAML tags and applies alias, nesting-depth, and document-size limits. Raw parser exception messages, environment values, and environment fallback literals are not included in API responses.
+
+**Static Secret Detection Rules:**
+
+| Rule ID | Name | Result logic | Severity |
+|---|---|---|---|
+| `SECRET-001` | Hardcoded Password Or Secret | A password-like or secret-like key is assigned a literal value. | `HIGH` |
+| `SECRET-002` | AWS Credential | A recognizable AWS access key identifier or literal AWS credential assignment is found. | `HIGH` |
+| `SECRET-003` | Hardcoded API Key Or Token | An API key or token key is assigned a literal value. | `HIGH` |
+| `SECRET-004` | GitHub Personal Access Token | A recognizable GitHub personal access token pattern is found. | `HIGH` |
+| `SECRET-005` | PEM Private Key Material | A PEM private key marker is found in supported text. | `HIGH` |
+| `SECRET-006` | Credentials In Connection URL | A supported connection URL contains literal user credentials. | `HIGH` |
+| `SECRET-007` | Sensitive Environment Fallback | A sensitive environment expression contains a literal fallback value. | `HIGH` |
+| `SECRET-008` | Dockerfile Hardcoded Secret | A Dockerfile `ENV`, `ARG`, or `RUN` instruction assigns a literal sensitive value. | `HIGH` |
+
+Supporting `SECRETS` module findings are `SECRET.NOT_CHECKED`, `SECRET.REFERENCE_NOT_RESOLVED`, `SECRET.SCAN`, `SECRET.LIMIT`, and `SECRET.ERROR`. Supported inputs are `.env` variants, `application.properties`, YAML and JSON configuration, Dockerfile variants, Compose files, GitHub Actions workflows, and common Java, JavaScript, TypeScript, Python, and shell sources. Comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values are not reported as literal secrets; sensitive references produce `SECRET.REFERENCE_NOT_RESOLVED` as `NOT_CHECKED`. Literal dollar-sign passwords, misleading `test`/`your` prefixes, and multiple literal assignments on one line are reported.
+
+Credential values are never returned. Rule findings use category-only evidence such as `password-or-secret (value withheld)`, and explanations, limitations, errors, metadata, and other analyzer findings contain no raw or partially exposed values. Processing is bounded to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file; reaching a limit preserves earlier findings and produces `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage. Dockerfile literal-secret findings recommend BuildKit secret mounts. Static pattern detection does not prove that a credential is valid or active, does not resolve references, and does not imply production readiness.
 
 **Task 3.1 Traceability:**
 
@@ -407,9 +429,9 @@ Supporting findings are reported separately as `COMPOSE.SUPPORT.FILE_NAME`, `COM
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE"],
-  "incompleteModules": ["COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
-  "notCheckedModules": ["COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS"],
+  "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
     {
       "ruleId": "DOCKER-001",
@@ -464,7 +486,8 @@ Supporting findings are reported separately as `COMPOSE.SUPPORT.FILE_NAME`, `COM
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Only Dockerfile and Docker Compose text rules are currently implemented in the shared project pipeline.",
+    "Only Dockerfile, Docker Compose, and static secret text rules are currently implemented in the shared project pipeline.",
+    "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
     "ZIP input and GitHub repository input are not implemented.",
     "Uploaded files are not executed, built, or sent to external services."
   ]
@@ -478,7 +501,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Docker Compose or other container runtimes, or send them to external services. Compose YAML is parsed as data only with restricted tags and parser limits.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Docker Compose or other container runtimes, or send them to external services. Compose YAML is parsed as data only with restricted tags and parser limits. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -577,7 +600,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile and Compose analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, check registry state, parse `.dockerignore` rules, or perform a complete security audit. Compose analysis parses each file independently, does not merge override files, and does not resolve variables, `env_file` contents, registry state, or host paths. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, and static secret-detection analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, check registry state, parse `.dockerignore` rules, or perform a complete security audit. Compose analysis parses each file independently, does not merge override files, and does not resolve variables, `env_file` contents, registry state, or host paths. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
 
@@ -605,7 +628,8 @@ The frontend displays the complete website-check response and provides a separat
 - Eight Dockerfile rules: `FROM`, base image tag, final-stage user, working directory, startup command, `COPY`/`ADD`, dangerous permissions, and unsupported syntax
 - Restricted SnakeYAML parsing with safe tags, duplicate-key rejection, alias limits, nesting-depth limits, and document-size limits
 - Ten production-readiness Compose rules: structure, image version policy, privileged containers, container user, Docker socket access, host network isolation, published ports, healthcheck configuration, restart policy, and risky volume mounts, with supporting parser, image/build, and narrow environment-secret findings
-- Secret-safe evidence that never includes instruction arguments or environment values
+- Eight static secret-detection rules: password/secret assignments, AWS credentials, API keys/tokens, GitHub tokens, PEM private keys, URL credentials, environment fallbacks, and Dockerfile literal assignments
+- Secret-safe evidence that never includes instruction arguments, environment values, or detected credential values
 
 The website-check, Dockerfile-analysis, and project-analysis endpoints are implemented in the backend and covered by automated backend tests.
 
@@ -613,7 +637,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for dependencies, secrets, environment configuration, ignore files, production Spring configuration, health/reliability beyond Dockerfile rules, CI, and vulnerability feeds
+- Analyzers for dependencies, environment configuration beyond narrow secret rules, ignore files, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

@@ -1,0 +1,10 @@
+name: deploy
+on: push
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy
+        env:
+          DEPLOY_TOKEN: ghp_SYNTHETIC000000000000000000000000000
+        run: echo deploying

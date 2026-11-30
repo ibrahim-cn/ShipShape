@@ -16,20 +16,23 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile analysis, Compose analysis, and shared backend project analysis**
+**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret detection**
 
-ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The interface provides two checks:
+ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The backend-only project endpoint is `POST /api/projects/analyze/files`; it applies the Dockerfile and Compose rule sets to uploaded project files.
+The backend-only project endpoint runs Dockerfile, Compose, and static secret detection analyzers through a shared pipeline.
+
+The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
 The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR`, with rule-specific severities and explicit coverage fields. It separates `implementedModules`, `incompleteModules`, and `notCheckedModules`; an overall `PASS` cannot hide incomplete coverage, and a missing Dockerfile or Compose file is reported as `NOT_CHECKED` rather than treated as a pass.
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **157 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17.
+- The backend test suite completed with **180 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17.
+- The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
 The application currently runs locally only. It has not been deployed publicly.
@@ -137,6 +140,27 @@ Demonstration fixtures are in `backend/src/test/resources/compose-analysis/`: `f
 | `COMPOSE-009` restart policy | Literal policy and YAML boolean normalization | `validRestartPoliciesPassAndAlwaysIsNotInherentlyRejected` | Fixture B `worker` | Platform restart outcomes are not evaluated. |
 | `COMPOSE-010` risky volume mounts | Short/long volume, bind, named, read-only, variable, and malformed classification | `riskyVolumeMountsDistinguishBindsVolumesAndVariables`, `allSafeVolumeMountsStillEmitPassFinding` | Fixture B `api`, Fixture A `db` | Host paths and mounted contents are not resolved. |
 
+### Static Secret and Credential Detection
+
+Secret detection is implemented in the shared multipart project pipeline. It scans supported text files line by line without executing files, contacting credential providers, validating secrets, or persisting uploaded content. A bounded assignment parser handles quoted keys, multiple assignments on one line, JSON-style objects, legacy Dockerfile `ENV KEY VALUE` syntax, and case-insensitive Dockerfile `ENV`, `ARG`, and `RUN` instructions. Literal `$` passwords and misleading `test`/`your` prefixes are treated as credentials unless an explicit placeholder hint or example filename marks them non-literal. Mixed literal/reference values remain unresolved references rather than literal credentials.
+
+The eight primary rules are:
+
+1. `SECRET-001`: password-like or secret-like key assigned a literal value.
+2. `SECRET-002`: recognizable AWS access key identifiers and literal AWS credential assignments.
+3. `SECRET-003`: API key or token assignment with a literal value.
+4. `SECRET-004`: recognizable GitHub personal access token pattern.
+5. `SECRET-005`: PEM private key marker.
+6. `SECRET-006`: literal credentials embedded in a supported connection URL.
+7. `SECRET-007`: sensitive environment expression with a literal fallback value.
+8. `SECRET-008`: literal sensitive assignment in a Dockerfile `ENV`, `ARG`, or `RUN` instruction.
+
+Supported inputs include `.env` variants, `application.properties`, YAML and JSON configuration, Dockerfile variants, Compose files, GitHub Actions workflows, and common Java, JavaScript, TypeScript, Python, and shell sources. Comments, placeholders, empty values, environment references, secret-store references, and runtime lookups are treated as non-literal values. When sensitive references are present, the module reports `SECRET.REFERENCE_NOT_RESOLVED` as `NOT_CHECKED`; a clean supported scan reports `SECRET.SCAN` as `PASS`; no supported files produce `SECRET.NOT_CHECKED`.
+
+No detected or partially exposed credential value is returned in `maskedEvidence`, explanations, limitations, or error messages, including other analyzer findings, metadata, and errors. Findings use category-only evidence such as `password-or-secret (value withheld)`. Compose deduplication is narrow: only an assignment actually covered by `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS` is suppressed as an assignment finding; literal AWS identifiers, GitHub tokens, PEM markers, connection URLs, and fallback defaults remain reportable.
+
+Processing is bounded to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file. Reaching a limit keeps earlier findings and produces `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage rather than claiming a complete scan. Dockerfile literal-secret remediation recommends BuildKit secret mounts. Static detection does not prove that a credential is valid or active, does not resolve references, and does not imply production readiness. Comparable fixtures are in `backend/src/test/resources/secret-detection/risky/`, `backend/src/test/resources/secret-detection/corrected/`, and `backend/src/test/resources/secret-detection/regression/`.
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -147,7 +171,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for dependencies, secrets, environment configuration, ignore files, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for dependencies, environment configuration, ignore files, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -162,6 +186,7 @@ Website URL checks validate user input and block requests to localhost, private 
 - Checks for selected HTTP security headers
 - Rule-based Dockerfile analysis
 - Rule-based Docker Compose static analysis
+- Rule-based static secret and credential detection
 - Results with explanations and improvement suggestions
 - A web interface for submitting URLs and Dockerfiles
 - Deployment on AWS
@@ -175,7 +200,7 @@ Website URL checks validate user input and block requests to localhost, private 
 - Execution of uploaded Dockerfiles or Compose files
 - Guaranteeing the complete security of an application
 
-For safety, Dockerfile and Compose content is analyzed as text and is never executed. Website URL checks validate user input and block requests to private or internal network addresses, including domains that resolve to these addresses and redirects to internal addresses.
+For safety, Dockerfile, Compose, and project text content is analyzed without execution. Website URL checks validate user input and block requests to private or internal network addresses, including domains that resolve to these addresses and redirects to internal addresses. Detected credential values are not returned, transmitted to credential providers, or used for authentication.
 
 ## Local Development
 
@@ -198,12 +223,7 @@ mvn spring-boot:run
 
 The backend starts at `http://localhost:8080`.
 
-If Java 17 is not the default JDK on macOS, set `JAVA_HOME` before starting Maven:
-
-```bash
-export JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home
-mvn spring-boot:run
-```
+If Java 17 is not the default JDK, set `JAVA_HOME` to your Java 17 installation before starting Maven.
 
 Verify that the backend is running:
 
@@ -349,9 +369,9 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE"],
-  "incompleteModules": ["SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
-  "notCheckedModules": ["SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS"],
+  "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
     { "path": "Dockerfile", "type": "DOCKERFILE", "analyzed": true, "analysisStatus": "ANALYZED" },
     { "path": "compose.yaml", "type": "COMPOSE", "analyzed": true, "analysisStatus": "ANALYZED" }
@@ -446,6 +466,32 @@ For a file containing `nginx:latest`, `privileged: true`, and `DB_PASSWORD=hunte
 - The fake environment value is not included in explanations or evidence.
 - The Compose file is parsed as YAML data and is never executed with Docker Compose.
 
+### Scenario 6: Secret Detection Through the Project Endpoint
+
+From `backend/src/test/resources/secret-detection/risky`, submit the synthetic fixture files:
+
+```bash
+curl -X POST http://localhost:8080/api/projects/analyze/files \
+  -F "files=@application.properties" \
+  -F "files=@.env" \
+  -F "files=@Dockerfile" \
+  -F "files=@docker-compose.yml" \
+  -F "files=@.github/workflows/deploy.yml;filename=.github/workflows/deploy.yml" \
+  -F "files=@config/app.py;filename=config/app.py" \
+  -F "projectName=task-04-risky"
+```
+
+Expected result:
+
+- `SECRETS` is implemented and reports `FAIL`.
+- All eight `SECRET-001` through `SECRET-008` rules are present.
+- Dockerfile and Compose findings remain present.
+- No synthetic credential value appears anywhere in the response.
+
+Repeating the request from `secret-detection/corrected` should report `SECRET.REFERENCE_NOT_RESOLVED` with `SECRETS` as `NOT_CHECKED`, no `SECRET-0*` literal-value rules, and no synthetic credential values.
+
+Submitting the files in `secret-detection/regression/` through the same endpoint should exercise the corrected edge cases: quoted keys, multiple assignments on one line, literal dollar-sign passwords, misleading placeholder prefixes, legacy Dockerfile syntax, BuildKit remediation, mixed literal/reference URLs, Compose pattern preservation, and all eight `SECRET-001` through `SECRET-008` rules. The Task 4.1 live response contained no synthetic credential value.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -454,13 +500,13 @@ From the project root:
 
 ```bash
 cd backend
-JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home mvn test
+mvn test
 ```
 
 The current verification run recorded:
 
 ```text
-Tests run: 117, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 180, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -479,8 +525,9 @@ This runs the TypeScript check and the Vite production build. The current implem
 
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
-- Compose analysis is static and rule-based. It parses each file independently, does not merge override files, and does not resolve variables, `env_file` contents, registry state, or host paths.
-- Only Dockerfile and Compose text rules are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Compose analysis parses each file independently, does not merge overrides, and does not resolve variables, `env_file` contents, registry state, or host paths.
+- Dockerfile, Compose, and static secret detection are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
 - ZIP input, GitHub repository input, and project upload UI are not implemented.
 - AWS deployment is not completed, and the application is not publicly deployed.
 - The frontend currently relies on the Vite development proxy and requires the backend to be running locally.
@@ -501,7 +548,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work and the Task 3 Compose analysis are implemented; later milestones remain planned work.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, and Task 4 static secret detection (including Task 4.1 corrections) are implemented.
 
 ## GitHub Issues
 
