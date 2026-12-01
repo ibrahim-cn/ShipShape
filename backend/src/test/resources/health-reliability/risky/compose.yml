@@ -1,0 +1,25 @@
+services:
+  api:
+    image: example/api:1.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 0
+    depends_on:
+      - db
+    deploy:
+      resources: {}
+  db:
+    image: example/db:1.0
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits:
+          cpus: "0"
+  worker:
+    image: example/worker:1.0
+    depends_on:
+      db:
+        condition: service_healthy

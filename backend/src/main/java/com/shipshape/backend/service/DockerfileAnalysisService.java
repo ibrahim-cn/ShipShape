@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -151,6 +152,72 @@ public class DockerfileAnalysisService {
     }
 
     record CopyInputs(List<String> sources, boolean incomplete) {
+    }
+
+    HealthcheckOptions readHealthcheckOptions(String content) {
+        if (content == null || content.isBlank()) {
+            return new HealthcheckOptions(false, false, false, false, false, null, Map.of());
+        }
+        if (content.length() > MAX_CONTENT_LENGTH) {
+            return new HealthcheckOptions(false, true, false, false, false, null, Map.of());
+        }
+        if (content.length() > 4_096) {
+            return new HealthcheckOptions(false, false, false, false, false, null, Map.of());
+        }
+        try {
+            List<Stage> chain = stageChain(parseStages(parseInstructions(content)));
+            if (chain.isEmpty()) {
+                return new HealthcheckOptions(true, false, false, false, false, null, Map.of());
+            }
+            Instruction healthcheck = findLastInstruction(chain, "HEALTHCHECK");
+            if (healthcheck == null) {
+                return new HealthcheckOptions(true, false, false, false, false, null, Map.of());
+            }
+            String arguments = healthcheck.arguments().trim();
+            if (arguments.isEmpty()) {
+                return new HealthcheckOptions(true, false, true, false, false, healthcheck.lineNumber(), Map.of());
+            }
+            if ("NONE".equalsIgnoreCase(arguments)) {
+                return new HealthcheckOptions(true, false, true, true, false, healthcheck.lineNumber(), Map.of());
+            }
+            if (arguments.length() > 4_096) {
+                return new HealthcheckOptions(false, false, false, false, false, healthcheck.lineNumber(), Map.of());
+            }
+            String[] tokens = arguments.split("\\s+");
+            if (tokens.length > 128) {
+                return new HealthcheckOptions(false, false, false, false, false, healthcheck.lineNumber(), Map.of());
+            }
+            Map<String, String> options = new java.util.LinkedHashMap<>();
+            int index = 0;
+            while (index < tokens.length && tokens[index].startsWith("--")) {
+                int separator = tokens[index].indexOf('=');
+                if (separator <= 2 || separator == tokens[index].length() - 1) {
+                    return new HealthcheckOptions(false, false, false, false, false,
+                            healthcheck.lineNumber(), Map.of());
+                }
+                String name = tokens[index].substring(2, separator).toLowerCase(Locale.ROOT);
+                String value = tokens[index].substring(separator + 1);
+                if (!Set.of("interval", "timeout", "start-period", "start-interval", "retries").contains(name)
+                        || value.length() > 128) {
+                    return new HealthcheckOptions(false, false, false, false, false,
+                            healthcheck.lineNumber(), Map.of());
+                }
+                options.put(name.replace('-', '_'), value);
+                index++;
+            }
+            if (index >= tokens.length || !"CMD".equalsIgnoreCase(tokens[index])) {
+                return new HealthcheckOptions(true, false, true, false, false,
+                        healthcheck.lineNumber(), Map.copyOf(options));
+            }
+            return new HealthcheckOptions(true, false, true, false, index + 1 < tokens.length,
+                    healthcheck.lineNumber(), Map.copyOf(options));
+        } catch (RuntimeException ex) {
+            return new HealthcheckOptions(false, false, false, false, false, null, Map.of());
+        }
+    }
+
+    record HealthcheckOptions(boolean readable, boolean limited, boolean declared, boolean disabled,
+                              boolean hasTest, Integer line, Map<String, String> options) {
     }
 
     private void validateContent(String content) {

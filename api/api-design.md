@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -348,6 +348,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Never include raw or partially exposed credential values in `maskedEvidence`, explanations, limitations, or error messages.
 - Parse uploaded `pom.xml`, `package.json`, and `package-lock.json` files with constrained XML/JSON readers; compare manifests only with supported lockfiles uploaded beside them.
 - Keep dependency names, versions, properties, registry URLs, and parser details out of findings and error messages.
+- Evaluate health and reliability settings as bounded static data; never execute healthcheck commands, inspect runtime health, enforce resource limits, or return raw configuration values, commands, or durations.
 
 **Compose Static Analysis Rules:**
 
@@ -494,6 +495,34 @@ XML parsing disables DOCTYPE declarations, external general and parameter entiti
 | `DEP-007` version availability | Explicit/local management lookup with parent/BOM uncertainty | `mavenLocalManagementAndPropertyResolutionAvoidFalseFailures`, `parentBomAndProfileManagedVersionsRemainNotChecked` | Risky POM; `parent/` and `bom/` regression | Parent POMs and imported BOMs are not fetched. |
 | `DEP-008` duplicates | npm group and Maven coordinate conflict comparison | `npmDuplicateAndConflictingDeclarationsAreDistinguished`, `riskyMavenVersionsAndConflictsAreReportedWithoutReturningValues` | Risky npm/POM, corrected pairs | Workspace and override resolution are not modeled. |
 
+**Static Health and Reliability Rules (`HEALTH_RELIABILITY`):**
+
+| Rule ID | Check | Status logic | Severity |
+|---|---|---|---|
+| `HEALTH-001` | Health endpoint exposure | An explicitly included supported health endpoint passes. Explicit endpoint or management disablement, full exclusion, or a non-health include set warns. Missing include settings, unresolved values, and unsupported forms are `NOT_CHECKED`; framework defaults are not assumed. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `HEALTH-002` | Readiness and liveness probes | Explicit probe enablement or explicit readiness and liveness groups pass. Explicit disablement or an empty group warns. Missing, partial, or authorization-dependent configuration is `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `HEALTH-003` | Health detail and component disclosure | Explicit `never` for both detail and component disclosure passes. Either setting at `always` warns. `when-authorized` and incomplete disclosure configuration remain `NOT_CHECKED` because authorization behavior is not verified. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `HEALTH-004` | Graceful shutdown | Explicit `server.shutdown=graceful` with a positive, bounded timeout passes. Explicit immediate shutdown warns. A missing or unresolved timeout is `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `RELIABILITY-001` | Compose and Dockerfile healthcheck timing | Explicit valid interval, timeout, start period, and retry values pass when timing is internally consistent. Invalid durations, retry counts, or `timeout >= interval` warn. Missing or incomplete timing is `NOT_CHECKED`; presence and declaration form stay with `COMPOSE-008` and `DOCKER-008`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `RELIABILITY-002` | Health-based Compose dependencies | A `service_healthy` dependency whose target has a usable explicit healthcheck passes. A target with no usable explicit healthcheck warns. Non-health conditions, absent targets, and unresolved declarations are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `RELIABILITY-003` | Compose container resource constraints | At least one valid CPU, memory, or PID limit passes. Missing limits or invalid/zero values warn. Malformed or unresolved resource structures are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+
+Spring inputs use the same supported filenames, production-profile discovery, directory scoping, conflict handling, and limits as `SPRING_CONFIG`. Compose inputs use the restricted data-only Compose parser; overrides are not merged and no container runtime is invoked. Dockerfile inputs read `HEALTHCHECK` options as text without executing the test command. Findings use fixed explanations and category-only evidence such as `spring-setting (value withheld)`, `compose-health-setting (value withheld)`, and `dockerfile-healthcheck (value withheld)`. Raw setting values, commands, durations, and parser details are never returned.
+
+Missing input, unsafe YAML, unresolved placeholders, relevant imports, and malformed Compose structures remain `NOT_CHECKED` and appear in incomplete coverage. `HEALTH_RELIABILITY.PARSE_ERROR`, `HEALTH_RELIABILITY.LIMIT`, and format-specific `NOT_CHECKED` findings make unreadable, malformed, or over-limit input explicit. Spring files are limited to the existing 200,000-character, 5,000-line, 16-document, 1,500-setting per-file parser budgets, 128 documents and 6,000 settings per project, and 240 findings. Compose reliability extraction uses the existing 200,000-character, depth-20, alias-16 parser; at most 100 services and 100 dependencies per service are retained. Dockerfile healthcheck option parsing is limited to 4,096 characters and 128 tokens. The module does not analyze Kubernetes, external monitoring, runtime health, image inheritance, or platform enforcement.
+
+**Task 9 Traceability:**
+
+| Requirement | Implementation method | Primary test | Demonstration fixture | Remaining limitation |
+|---|---|---|---|---|
+| `HEALTH-001` exposure | Explicit Actuator include/exclude, enablement, access, and management-port evaluation | `riskyFixtureReportsHealthReliabilityWarningsWithoutClaimingRuntimeHealth`, `correctedFixturePassesAllSevenRulesAcrossSpringComposeAndDockerfile` | Risky and corrected Spring fixtures | Framework defaults and runtime access are not reconstructed. |
+| `HEALTH-002` probes | Probe enablement, groups, and health indicator controls | `correctedFixturePassesAllSevenRulesAcrossSpringComposeAndDockerfile` | Corrected Spring fixture | Platform-specific readiness behavior is not verified. |
+| `HEALTH-003` disclosure | Detail and component disclosure controls | `malformedAndSensitiveValuesStayOutOfFindings` | Risky and corrected Spring fixtures | Authorization behavior is not exercised. |
+| `HEALTH-004` shutdown | Shutdown mode and bounded lifecycle timeout | `placeholdersAndFrameworkDefaultsRemainUnresolved`, `gracefulShutdownUsesExactBoundedDurations` | Risky and corrected Spring fixtures | Shutdown duration is not measured at runtime. |
+| `RELIABILITY-001` timing | Compose and Dockerfile option parsing and consistency checks | `containerHealthchecksCompareDurationsAtNanosecondPrecision` | Risky and corrected container fixtures | Healthcheck execution results are not observed. |
+| `RELIABILITY-002` dependencies | Compose `service_healthy` target state matching | `riskyFixtureReportsHealthReliabilityWarningsWithoutClaimingRuntimeHealth` | Risky and corrected Compose fixtures | External target services cannot be resolved. |
+| `RELIABILITY-003` limits | CPU, memory, and PID limit validation | `correctedFixturePassesAllSevenRulesAcrossSpringComposeAndDockerfile` | Risky and corrected Compose fixtures | Limits are not enforced or consumed at runtime. |
+
 **Response Fields:**
 
 | Field | Type | Description |
@@ -518,7 +547,7 @@ XML parsing disables DOCTYPE declarations, external general and parameter entiti
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY"],
   "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
@@ -596,7 +625,8 @@ XML parsing disables DOCTYPE declarations, external general and parameter entiti
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, Spring Boot configuration, and dependency manifest rules are implemented in the shared project pipeline.",
+    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability rules are implemented in the shared project pipeline.",
+    "Health and reliability checks evaluate supplied static configuration only; runtime health, container enforcement, and platform behavior are not verified.",
     "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
     "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
     "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
@@ -615,7 +645,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. Dependency XML disables DOCTYPE declarations, external entities, and external DTD/schema access; dependency JSON uses bounded stream constraints. The environment, ignore, Spring Boot, and dependency analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders; the dependency analyzer does not invoke Maven, npm, Git, registries, or package managers. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. Dependency XML disables DOCTYPE declarations, external entities, and external DTD/schema access; dependency JSON uses bounded stream constraints. The environment, ignore, Spring Boot, and dependency analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders; the dependency analyzer does not invoke Maven, npm, Git, registries, or package managers. Health and reliability analysis parses supplied settings only and never executes healthcheck commands, probes runtime endpoints, or enforces container limits. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -716,7 +746,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Health and reliability analysis does not execute healthchecks, verify runtime health, enforce resource limits, or inspect Kubernetes, external monitoring, or platform behavior. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
 
@@ -748,6 +778,7 @@ The frontend displays the complete website-check response and provides a separat
 - Eight static environment configuration rules and six bounded Git/Docker ignore rules
 - Seven static Spring Boot production configuration rules with file and line provenance
 - Eight static dependency manifest rules with directory-scoped Maven/npm analysis and offline lockfile comparison
+- Seven static health and reliability rules across Spring Boot, Compose, and Dockerfile inputs
 - Secret-safe evidence that never includes instruction arguments, environment values, or detected credential values
 
 The website-check, Dockerfile-analysis, and project-analysis endpoints are implemented in the backend and covered by automated backend tests.
@@ -756,7 +787,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
+- Analyzers for CI/CD beyond workflow secret rules and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

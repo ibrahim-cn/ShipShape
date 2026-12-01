@@ -16,14 +16,14 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analysis**
+**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analysis**
 
 ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a shared pipeline.
+The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers through a shared pipeline.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
@@ -31,7 +31,7 @@ The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `N
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **312 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 272 tests recorded before Task 8 and 40 new dependency-analysis tests.
+- The backend test suite completed with **335 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17: 312 baseline tests and 23 health/reliability cases, including 11 duration regressions.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
@@ -230,6 +230,26 @@ The XML parser disables DOCTYPE declarations, external entities, and external DT
 
 Demonstration fixtures are in `backend/src/test/resources/dependency-analysis/`. The risky fixture reports `DEPENDENCIES=FAIL` with all eight rules present; the corrected fixture passes all eight; the regression fixture covers lockfile drift, legacy and workspace gaps, parent/BOM uncertainty, and malformed input.
 
+### Static Health and Reliability Analysis
+
+`HEALTH_RELIABILITY` evaluates explicit health and reliability settings in uploaded Spring Boot production configuration, Docker Compose services, and Dockerfile healthchecks. It reuses the bounded Spring, Compose, and Dockerfile parsers, executes nothing, performs no host or network access, and withholds raw setting values, commands, and durations from findings.
+
+| Rule | Check |
+|---|---|
+| `HEALTH-001` | Health endpoint exposure. Explicitly included health endpoints pass; explicit disablement or exclusion warns; absent include settings remain `NOT_CHECKED` rather than assuming framework defaults. |
+| `HEALTH-002` | Readiness and liveness probes. Explicit probe enablement or explicit readiness and liveness groups pass; explicit disablement or empty groups warn; platform defaults remain `NOT_CHECKED`. |
+| `HEALTH-003` | Health detail and component disclosure. Explicit `never` for both controls passes; unconditional disclosure warns; authorization-dependent disclosure remains `NOT_CHECKED`. |
+| `HEALTH-004` | Graceful shutdown. Explicit graceful shutdown with a positive, bounded timeout passes; immediate shutdown warns; a missing or unresolved timeout remains `NOT_CHECKED`. |
+| `RELIABILITY-001` | Compose and Dockerfile healthcheck timing. Valid explicit interval, timeout, start period, and retry values pass when internally consistent; invalid durations or timing relationships warn; missing or incomplete timing remains `NOT_CHECKED`. Presence and declaration form stay with `COMPOSE-008` and `DOCKER-008`. |
+| `RELIABILITY-002` | Compose health-based startup dependencies. A `service_healthy` target with a usable explicit healthcheck passes; a target with no usable healthcheck warns; non-health conditions and absent targets remain `NOT_CHECKED`. |
+| `RELIABILITY-003` | Compose resource constraints. At least one valid CPU, memory, or PID limit passes; missing or invalid limits warn; malformed resource structures remain `NOT_CHECKED`. |
+
+Spring checks use the same profile discovery, directory scoping, conflict handling, and bounded parser as `SPRING_CONFIG`. Compose checks use the restricted data-only Compose parser; no overrides are merged and no container runtime is invoked. Dockerfile checks read `HEALTHCHECK` options as text without executing the test command. Missing, malformed, imported, placeholder, or over-limit input is reported as `NOT_CHECKED`, with `HEALTH_RELIABILITY.PARSE_ERROR` or `HEALTH_RELIABILITY.LIMIT` coverage findings where applicable. The module does not analyze Kubernetes, external monitoring, platform enforcement, or runtime health, and a passing result does not prove that a service is healthy.
+
+Duration checks preserve nanosecond precision: `us` and `ns` are converted to their actual units, ISO values are bounded before conversion, and compound values are checked before multiplying and accumulating. The maximum accepted duration is exactly seven days.
+
+Demonstration fixtures are in `backend/src/test/resources/health-reliability/`. The risky fixture reports warnings for disabled probes, detail disclosure, immediate shutdown, invalid healthcheck timing, a health-based dependency without a usable healthcheck, and missing or invalid resource limits. The corrected fixture passes all seven rules across Spring, Compose, and Dockerfile inputs. The regression fixture remains `NOT_CHECKED` for missing production evidence, imported configuration, and malformed Compose input.
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -240,7 +260,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for CI/CD and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -257,6 +277,7 @@ Website URL checks validate user input and block requests to localhost, private 
 - Rule-based Docker Compose static analysis
 - Rule-based static secret and credential detection
 - Rule-based dependency manifest analysis
+- Rule-based static health and reliability analysis
 - Results with explanations and improvement suggestions
 - A web interface for submitting URLs and Dockerfiles
 - Deployment on AWS
@@ -441,7 +462,7 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY"],
   "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
@@ -582,6 +603,10 @@ Use the [Task 7 reproduction command](evidence/task-07/README.md#live-reproducti
 
 Use the [Task 8 reproduction command](evidence/task-08/README.md#live-reproduction) to upload the [risky, corrected, and regression projects](backend/src/test/resources/dependency-analysis/README.md). Preserve nested multipart filenames such as `inconsistent/package.json`. The risky fixture reports `DEPENDENCIES=FAIL` with all eight rules present; the corrected fixture passes all eight; the regression fixture covers lockfile drift, legacy and workspace gaps, parent/BOM uncertainty, and malformed input. Responses omit fixture dependency names and versions.
 
+### Scenario 11: Health and Reliability Through the Project Endpoint
+
+Use the [Task 9 reproduction command](evidence/task-09/README.md#live-reproduction) to upload the [risky, corrected, and regression projects](backend/src/test/resources/health-reliability/). The risky fixture reports `HEALTH_RELIABILITY=WARNING` for disabled probes, health detail disclosure, immediate shutdown, invalid healthcheck timing, a health-based dependency without a usable healthcheck, and missing or invalid resource limits. The corrected fixture reports `HEALTH_RELIABILITY=PASS` for all seven rules. The regression fixture reports `NOT_CHECKED` for missing production evidence, imported configuration, and malformed Compose input. Responses omit configuration values, healthcheck commands, and durations.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -596,7 +621,7 @@ mvn test
 The current verification run recorded:
 
 ```text
-Tests run: 312, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 335, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -616,12 +641,13 @@ This runs the TypeScript check and the Vite production build. The current implem
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
 - Compose analysis parses each file independently. Environment analysis checks whether a relative `env_file` exists in the uploads; it does not resolve Compose overrides or runtime interpolation.
-- Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analysis are implemented in the shared project pipeline; CI/CD and vulnerability feeds are reported as `NOT_CHECKED`.
 - Dependency analysis does not resolve parent POMs, external BOMs, registries, installed packages, lockfile version 4, npm workspaces, `overrides`, or bundled dependencies. It compares uploaded direct declarations and supported lock metadata only.
 - Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
 - Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics or inspect external secret stores. Spring-specific production policy is assessed by `SPRING_CONFIG`.
 - Ignore-file analysis does not read Git tracking state, global excludes, or host files. It supports case-sensitive matching and a documented subset of Git/Docker patterns and local build contexts. It does not infer which descendants of a directory copy are individually needed.
 - Spring Boot configuration analysis does not reconstruct arbitrary configuration locations, framework defaults, runtime profiles, or deployment access controls. It evaluates supported supplied production candidates only.
+- Health and reliability analysis is static. It does not execute healthchecks, verify runtime health or readiness, enforce container resource limits, resolve Kubernetes or platform probes, or inspect external monitoring. Framework and container-runtime defaults are not treated as explicit configuration.
 - ZIP input, GitHub repository input, and project upload UI are not implemented.
 - AWS deployment is not completed, and the application is not publicly deployed.
 - The frontend currently relies on the Vite development proxy and requires the backend to be running locally.
@@ -642,7 +668,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 environment analysis, Task 6 ignore-file analysis, Task 7 Spring Boot configuration analysis, and Task 8 dependency manifest analysis are implemented.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 environment analysis, Task 6 ignore-file analysis, Task 7 Spring Boot configuration analysis, Task 8 dependency manifest analysis, and Task 9 health/reliability analysis are implemented.
 
 ## GitHub Issues
 

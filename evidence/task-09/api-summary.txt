@@ -1,0 +1,35 @@
+Task 9 live API verification (Java 17; loopback)
+GET /api/health: HTTP 200
+POST /api/projects/analyze/files: HTTP 200 for risky, corrected, regression, and limit probes
+Implemented modules: COMPOSE, DEPENDENCIES, DOCKERFILE, ENVIRONMENT, HEALTH_RELIABILITY, IGNORE, SECRETS, SPRING_CONFIG
+
+Fixture       Files  Overall      HEALTH_RELIABILITY  Findings  Health findings  Inventory
+Risky         3      FAIL         WARNING             78        13               3 ANALYZED
+Corrected     3      WARNING      PASS                64        10               3 ANALYZED
+Regression    4      FAIL         NOT_CHECKED         44        10               3 ANALYZED, 1 PARSE_ERROR
+Limits        3      ERROR        WARNING             41        7                2 PARSE_ERROR, 1 ANALYZED
+
+Rule        Risky                              Corrected  Regression
+HEALTH-001  PASS 1                             PASS 1     NOT_CHECKED 2
+HEALTH-002  WARNING 1                          PASS 1     NOT_CHECKED 2
+HEALTH-003  WARNING 1                          PASS 1     NOT_CHECKED 2
+HEALTH-004  WARNING 1                          PASS 1     NOT_CHECKED 2
+RELIABILITY-001 WARNING 2, NOT_CHECKED 2       PASS 3     NOT_CHECKED 1
+RELIABILITY-002 PASS 1, WARNING 1              PASS 1     parse-error coverage
+RELIABILITY-003 WARNING 3                      PASS 2     parse-error coverage
+
+Risky findings included disabled probes, unconditional detail disclosure, immediate shutdown, invalid Compose and Dockerfile healthcheck timing, a dependency on a disabled healthcheck, and missing or zero resource limits. Corrected returned PASS for all seven rules, including Spring, Compose, and Dockerfile inputs. Regression covered a development-only profile, an unresolved imported production candidate, malformed Compose input, and Dockerfile HEALTHCHECK NONE; all health findings remained NOT_CHECKED, with explicit parse-error coverage.
+
+The corrected fixture's overall WARNING came from pre-existing Compose and Dockerfile rules outside HEALTH_RELIABILITY; its health module and all ten health findings passed. The regression response contained no PASS, WARNING, FAIL, or ERROR health findings.
+
+Limit probe:
+- Oversized Compose input produced HEALTH_RELIABILITY.LIMIT and existing Compose parse-error coverage; no partial health service data was used.
+- Oversized Spring configuration produced HEALTH_RELIABILITY.LIMIT plus four NOT_CHECKED Spring health rules; no partial settings were used.
+- The synthetic oversized marker did not appear in the complete response.
+- No analyzer errors or raw values were exposed by HEALTH_RELIABILITY.
+
+Redaction:
+- Complete responses omitted the synthetic Compose marker, Spring import marker, and oversized-input marker.
+- Health findings use category-only evidence and fixed explanations; raw commands, durations, roles, imports, and parser messages were not returned.
+
+The temporary backend was stopped and the loopback port confirmed closed.

@@ -1,0 +1,4 @@
+spring.config.import: optional:classpath:SyntheticHealthImportNeverEcho.yml
+management.endpoints.web.exposure.include: health
+server.shutdown: graceful
+spring.lifecycle.timeout-per-shutdown-phase: 30s

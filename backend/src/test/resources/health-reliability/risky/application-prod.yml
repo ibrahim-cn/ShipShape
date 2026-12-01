@@ -1,0 +1,6 @@
+management.endpoints.web.exposure.include: health
+management.endpoint.health.probes.enabled: false
+management.endpoint.health.show-details: always
+management.endpoint.health.show-components: never
+server.shutdown: immediate
+spring.lifecycle.timeout-per-shutdown-phase: 30s
