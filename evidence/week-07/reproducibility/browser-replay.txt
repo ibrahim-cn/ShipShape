@@ -1,0 +1,23 @@
+PASS R04: mvn spring-boot:run (Spring Boot 4.1.2, Tomcat 11.0.27), npm run dev; backend health UP, frontend and proxied health HTTP 200
+Chrome 158.0.8127.38 (Playwright)
+PASS browser: three-tab keyboard navigation and wrap-around
+PASS browser: empty, unsafe, overlong, duplicate, count, per-file, and aggregate validation
+PASS browser: risky HTTP 200, 10 files, overall FAIL, 8 implemented modules, both 500-character paths retained, incomplete coverage and redaction
+  Module statuses: CI_CD=NOT_CHECKED, COMPOSE=FAIL, DEPENDENCIES=FAIL, DOCKERFILE=WARNING, ENVIRONMENT=NOT_CHECKED, HEALTH_RELIABILITY=WARNING, IGNORE=FAIL, SECRETS=FAIL, SPRING_CONFIG=NOT_CHECKED, VULNERABILITIES=NOT_CHECKED
+PASS browser: corrected HTTP 200, 11 files, overall WARNING, 8 implemented modules, both 500-character paths retained, incomplete coverage and redaction
+  Module statuses: CI_CD=NOT_CHECKED, COMPOSE=WARNING, DEPENDENCIES=PASS, DOCKERFILE=WARNING, ENVIRONMENT=NOT_CHECKED, HEALTH_RELIABILITY=PASS, IGNORE=WARNING, SECRETS=PASS, SPRING_CONFIG=NOT_CHECKED, VULNERABILITIES=NOT_CHECKED
+PASS browser: loading state, HTTP error with body withheld, connection failure, invalid response (intercepted)
+PASS browser: six distinct statuses and incomplete PASS without a success card (fixture response)
+PASS multipart: browser UI, 200 files + project name (201 parts) → HTTP 200
+PASS multipart: 201 files, no name (201 parts) → HTTP 400 (Too many uploaded files)
+PASS multipart: 201 files + name (202 parts) → HTTP 400 (Request failed)
+PASS multipart: one 512,000-byte file → HTTP 200
+PASS multipart: one 512,001-byte file → HTTP 400 (Uploaded file is too large)
+PASS multipart: 5,000,000 file bytes total → HTTP 200
+PASS multipart: 5,000,001 file bytes total → HTTP 400 (Uploaded files are too large in total)
+PASS browser: public Website Check and blocked local URL
+PASS browser: standalone Dockerfile result and empty-input validation
+  Live Website Check reached https://example.com with upstream HTTP 200
+PASS R06 README example: three documented files, nested path retained, HEALTH_RELIABILITY=PASS; coverage incomplete
+PASS R05: 8 baseline browser scenarios, 7 live multipart boundaries, 7 screenshots, 0 uncaught browser errors
+PASS R06 shutdown: both servers stopped; ports 8080 and 5173 free

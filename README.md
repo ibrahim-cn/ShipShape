@@ -18,22 +18,25 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 **Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analysis**
 
-ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
+ShipShape has a local React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides three checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers through a shared pipeline.
+- **Project Analysis:** select multiple project files, edit their paths relative to the project root, and review overall status, module coverage, file inventory, findings, recommendations, and limitations. The shared pipeline runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
 The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR`, with rule-specific severities and explicit coverage fields. It separates `implementedModules`, `incompleteModules`, and `notCheckedModules`; an overall `PASS` cannot hide incomplete coverage, and a missing Dockerfile or Compose file is reported as `NOT_CHECKED` rather than treated as a pass.
+
+Project findings describe static checks on the submitted files. A passing result does not establish runtime health or production readiness.
 
 Verification for the current implementation recorded:
 
 - The backend test suite completed with **335 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17: 312 baseline tests and 23 health/reliability cases, including 11 duration regressions.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
+- The [Week 7 reproducibility evidence](evidence/week-07/README.md#clean-snapshot-reproducibility) records the clean build, browser replay, and shutdown checks.
 
 The application currently runs locally only. It has not been deployed publicly.
 
@@ -279,7 +282,7 @@ Website URL checks validate user input and block requests to localhost, private 
 - Rule-based dependency manifest analysis
 - Rule-based static health and reliability analysis
 - Results with explanations and improvement suggestions
-- A web interface for submitting URLs and Dockerfiles
+- A web interface for submitting URLs, Dockerfile text, and multiple project files
 - Deployment on AWS
 
 ### Out of Scope
@@ -297,9 +300,11 @@ For safety, Dockerfile, Compose, and project text content is analyzed without ex
 
 ### Prerequisites
 
-- Java 17
+- JDK 17 (`JAVA_HOME` set to that JDK if needed)
 - Maven 3.9 or newer
-- Node.js 20.19+ or 22.12+ with npm, as required by Vite 8
+- Node.js 20.19 or later on the 20.x line, or Node.js 22.12 or later, with npm (Vite 8 requirement)
+- Access to Maven and npm package registries on first install, or populated local caches
+- A modern browser, `curl` for the health check, and writable temporary storage for multipart uploads
 - Internet access for testing public website URLs
 - Ports 8080 and 5173 available
 
@@ -334,13 +339,13 @@ In a second terminal, from the project root:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
 The frontend starts at `http://localhost:5173`.
 
-The backend must be running before either check can succeed.
+The backend must be running before submitting a check.
 
 ### Vite Development Proxy
 
@@ -358,7 +363,11 @@ server: {
 }
 ```
 
-As a result, the frontend calls `/api/checks/website` and `/api/checks/dockerfile` on port 5173, and Vite forwards the requests to the backend on port 8080. No backend CORS configuration is required for local development.
+The frontend calls `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files` on port 5173. Vite forwards those requests to port 8080.
+
+### Stop the Local Servers
+
+Press `Ctrl+C` in the frontend terminal running `npm run dev` and in the backend terminal running `mvn spring-boot:run`. Confirm both services have stopped and that ports 5173 and 8080 are free.
 
 ## API Endpoints
 
@@ -435,13 +444,15 @@ Response fields:
 }
 ```
 
-The complete response contains eight findings in rule-catalog order: `FROM Instruction`, `Base Image Tag`, `Final Stage User`, `Working Directory`, `Startup Command`, `COPY and ADD Usage`, `Dangerous Permissions`, and `Unsupported Syntax` when applicable.
+The response contains eight core findings in rule-catalog order: `FROM Instruction`, `Base Image Tag`, `Final Stage User`, `Working Directory`, `Startup Command`, `COPY and ADD Usage`, `Dangerous Permissions`, and `Health Check`. If an instruction keyword is outside the supported subset, the response also includes `Unsupported Syntax` (`NOT_CHECKED`).
 
 Dockerfile content is never executed. The request is rejected with HTTP 400 when the content is missing, blank, or larger than 100,000 characters.
 
 ### `POST /api/projects/analyze/files`
 
-Accepts multipart project files and returns shared-pipeline analysis results. This endpoint is backend-only; no upload UI is provided yet.
+The **Project Analysis** tab sends each selected file as a `files` part and an optional `projectName` field. The relative path is sent as the multipart filename. The browser supplies the multipart boundary.
+
+Limits: 200 files, 512,000 bytes per file, and 5,000,000 bytes across all files. Paths must be unique after normalization, at most 500 characters long, and composed of segments of at most 255 characters. Use project-relative paths such as `src/main/resources/application-prod.properties`; empty, absolute, and traversal paths are rejected.
 
 Request:
 
@@ -474,11 +485,15 @@ Abbreviated response shape (not an observed response):
 }
 ```
 
-The complete response includes standardized findings, per-module summaries, the file inventory, and limitations. Uploaded bytes are read only for the request and are not persisted by the application; the servlet container may spool multipart parts to temporary storage.
+The complete response includes standardized findings, per-module summaries, the file inventory, and limitations. With `file-size-threshold=0B`, the servlet container can spool nonempty multipart parts to temporary disk storage immediately. The application reads uploaded bytes only for the request and does not persist them.
 
 ## Verification Scenarios
 
-With both applications running, open `http://localhost:5173` and select either check.
+With both applications running, open `http://localhost:5173` and select a check.
+
+### Browser Project Analysis
+
+Open **Project Analysis**, add the three files from `backend/src/test/resources/health-reliability/corrected/`, and edit the path of `application-prod.properties` to `src/main/resources/application-prod.properties`. Enter an optional project name and select **Analyze Project**. The file inventory should retain the nested path and the `HEALTH_RELIABILITY` module should show `PASS`. Overall coverage remains incomplete; static results do not confirm production readiness. See [Week 7 verification](evidence/week-07/README.md) for the full mixed-module browser fixtures, boundary checks, and screenshots.
 
 ### Scenario 1: Public Website
 

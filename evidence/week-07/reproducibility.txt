@@ -1,0 +1,77 @@
+ShipShape Week 7 — reproducibility results, 2026-12-01
+
+Source: feature/week-07-system-integration, based on
+67020ef60064aa12cdb002d3b68c447fc9d37b73, with the uncommitted integration.
+The temporary snapshot contained 445 tracked and non-ignored untracked files.
+It started without Git metadata, backend/target, frontend/node_modules, or
+frontend/dist. Its dedicated Maven repository and npm cache were initially
+empty. The host was the existing macOS 26.6.2 (arm64) installation with its
+toolchain and browser already installed; this was not a fresh OS test.
+Snapshot provenance and the sanitized replay log are in reproducibility/.
+
+R01 — PASS: Environment and prerequisites
+Java and javac 17.0.12, Maven 3.9.14, Maven Wrapper 3.10.0, Node.js 25.8.1,
+npm 11.11.0, curl 8.7.1. The browser harness used Python 3.9.6, Playwright
+1.60.0, and Chrome 158.0.8127.38. The version commands included java -version,
+javac -version, mvn -version, ./mvnw --version, node --version, npm --version,
+and curl --version. JAVA_HOME selected JDK 17. Registry access and writable
+temporary storage were available; ports 8080 and 5173 were free before startup.
+
+R02 — PASS: Clean backend build and tests
+From source/backend:
+  mvn -B -ntp -Dmaven.repo.local="$PWD/../../maven-repository" clean verify
+Tests run: 335, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS. Produced target/backend-0.0.1-SNAPSHOT.jar.
+
+R03 — PASS: Clean frontend installation and build
+From source/frontend:
+  export npm_config_cache="$PWD/../../npm-cache"
+  npm ci
+  npm run build
+npm ci installed 24 packages. TypeScript 5.9.3 and Vite 8.3.5 built
+dist/index.html. React and React DOM resolved to 19.3.1.
+
+R04 — PASS: Startup per README
+  cd backend && mvn spring-boot:run
+  cd frontend && npm run dev
+  curl http://localhost:8080/api/health
+The first two commands ran in separate processes from the snapshot with its
+now-populated caches. Spring Boot 4.1.2 and Tomcat 11.0.27 started. The health
+response was {"service":"shipshape-backend","status":"UP"}.
+The frontend and proxied health endpoint returned HTTP 200.
+
+R05 — PASS: Integrated browser replay
+From the temporary snapshot's parent: python3 replay-browser.py
+The runner reused the snapshot's evidence/week-07/verify.py assertions.
+Eight Chrome scenarios and seven live multipart boundary checks
+passed, with zero uncaught browser errors. Website Check reached example.com
+(upstream HTTP 200) and rejected the private URL; standalone Dockerfile
+Analysis passed. Risky (10 files) and corrected (11 files) project uploads
+both returned HTTP 200, with overall FAIL and WARNING respectively. Both
+exercised all eight analyzers, retained the 500-character ASCII and UTF-8
+paths, reported incomplete coverage, and omitted the synthetic credential
+and source markers from the API response and UI.
+
+200 files plus the project name (201 parts) passed. 201 files without a name
+and 202 parts were rejected. Both byte limits passed at their exact values
+(512,000 per file; 5,000,000 total) and rejected inputs one byte over. The
+fixture uploads, boundaries and workflows were live. The harness intercepted
+responses for transport errors, invalid responses, and rendering all statuses.
+
+R06 — PASS: README workflow and shutdown
+The README's three corrected files were uploaded through Chrome with
+src/main/resources/application-prod.properties as the relative path. The
+inventory retained it, HEALTH_RELIABILITY was PASS, and coverage was still
+incomplete. The runner stopped both servers. A separate check with
+  lsof -nP -iTCP:8080 -iTCP:5173 -sTCP:LISTEN
+confirmed neither port was listening. Snapshot source hashes, Git status,
+HEAD, and the worktree inventory matched before and after the replay.
+
+Scope and evidence limits
+The replay verifies local integration on the existing host. Static findings
+and PASS statuses are not proof of runtime health or production readiness;
+CI_CD and VULNERABILITIES remained NOT_CHECKED. Seven screenshots were
+captured on replay; the two that differ from the originals are retained in
+reproducibility/. The five byte-identical images were not duplicated. The
+original seven screenshots are unchanged. The final documentation edits
+followed this run; these results are from the earlier clean snapshot.

@@ -219,8 +219,8 @@ The following example is illustrative. Actual values depend on the submitted URL
 - Ignore blank lines and full-line comments.
 - Handle leading whitespace, case-insensitive instruction names, CRLF line endings, and backslash line continuations.
 - Build a final-stage chain by following `FROM <earlier-stage-alias>` references; unrelated earlier stages are not treated as inherited configuration.
-- Apply the eight rules below.
-- Return one finding per rule and an aggregate overall status.
+- Return one finding for each of the eight core rules and an aggregate overall status.
+- Append an Unsupported Syntax finding only when an instruction keyword is outside the supported subset.
 - Return evidence only as `KEYWORD [line N]`. Instruction arguments are never returned.
 
 **Static Analysis Rules:**
@@ -234,6 +234,7 @@ The following example is illustrative. Actual values depend on the submitted URL
 | `DOCKER-005` | Startup Command | An explicit `CMD` or `ENTRYPOINT` in the final-stage chain passes; missing explicit command produces `WARNING`. | `LOW` on warning |
 | `DOCKER-006` | COPY and ADD Usage | Remote `ADD` produces `WARNING`; broad `COPY . .` without `.dockerignore` produces `WARNING`; archive/other `ADD` produces `WARNING`; `COPY` or no file transfer passes. The presence of `.dockerignore` is detected but its rules are not parsed. | `MEDIUM` on remote `ADD`, `LOW` on other warnings |
 | `DOCKER-007` | Dangerous Permissions | Explicit `chmod 777`, `chmod -R 777`, `chmod a+rwx`, or `COPY --chmod=0?777` patterns produce `WARNING`. Arbitrary shell scripts are not interpreted. | `HIGH` on warning |
+| `DOCKER-008` | Health Check | An explicit `HEALTHCHECK CMD` in the final-stage chain passes the static form check. Missing, empty, disabled (`NONE`), or unrecognized declarations produce `WARNING`; without a `FROM` stage the result is `NOT_CHECKED`. Runtime effectiveness and base-image inheritance are not verified. | `MEDIUM` for `NONE`, `LOW` on other warnings or `NOT_CHECKED`, `INFO` on pass |
 | `DOCKER.SYNTAX` | Unsupported Syntax | Instruction keywords outside the supported static subset produce `NOT_CHECKED` instead of being silently treated as valid. | `LOW` |
 
 The rules do not produce arbitrary readiness scores. A version tag is not claimed to be immutable, a missing `USER` is not claimed to be definite root execution, and a missing explicit startup command is not claimed to prove the image cannot start.
@@ -260,7 +261,7 @@ The rules do not produce arbitrary readiness scores. A version tag is not claime
 | Field | Type | Description |
 |---|---|---|
 | `overallStatus` | string | Aggregate result using the precedence defined in Section 3. |
-| `findings` | array | Eight rule findings in rule-catalog order. |
+| `findings` | array | Eight core findings (`DOCKER-001` through `DOCKER-008`) in rule-catalog order, followed by `DOCKER.SYNTAX` only when applicable. |
 
 **Example Response:**
 
@@ -300,7 +301,7 @@ The rules do not produce arbitrary readiness scores. A version tag is not claime
 }
 ```
 
-The abbreviated example shows the field shape; a real response includes all eight findings.
+The abbreviated example shows the field shape; a real response includes all eight core findings and may include the optional Unsupported Syntax finding.
 
 **Status Codes:**
 
@@ -327,10 +328,9 @@ The abbreviated example shows the field shape; a real response includes all eigh
 **Processing:**
 
 - Reject requests with no files, more than 200 files, duplicate paths, or unsafe paths.
-- Normalize Windows separators and accept only safe relative paths.
-- Reject absolute paths, drive-letter paths, `..` segments, empty segments, and control characters in paths.
-- Limit each file to 512,000 bytes and the complete request to 5,000,000 bytes.
-- Configure Spring multipart limits explicitly: `max-file-size=1MB`, `max-request-size=10MB`, and `file-size-threshold=0B`.
+- Normalize Windows separators and leading `./`. Relative paths are limited to 500 characters and each segment to 255. Reject absolute or drive-letter paths, `.` and `..` segments, blank segments, and control characters.
+- Limit each file to 512,000 bytes and the sum of file bytes to 5,000,000 bytes.
+- Spring multipart limits are `max-file-size=1MB`, `max-request-size=10MB`, and `file-size-threshold=0B`. Embedded Tomcat allows 201 parts for 200 files and the optional project name, with a 2 KB per-part header limit to accommodate long UTF-8 paths. Requests exceeding a servlet limit can return a generic HTTP 400 before application validation.
 - Decode files as UTF-8 text. Files that cannot be decoded, or that contain NUL bytes, are classified as `UNSUPPORTED` and are not analyzed.
 - Classify files as `DOCKERFILE`, `COMPOSE`, `PACKAGE_MANIFEST`, `CI_CONFIG`, `CONFIG`, `IGNORE_CONFIG`, `SOURCE`, `OTHER`, or `UNSUPPORTED`. Text `.gitignore`, `.dockerignore`, and Dockerfile-specific ignore uploads are classified as `IGNORE_CONFIG` before Dockerfile name checks.
 - Run implemented analyzers through the shared `ProjectAnalyzer` pipeline and isolate analyzer failures as `ERROR` findings.
@@ -640,6 +640,8 @@ Missing input, unsafe YAML, unresolved placeholders, relevant imports, and malfo
 
 The abbreviated example shows field shape only and is not an observed response; a real response includes all declared modules and their findings.
 
+HTTP 200 means the request was processed. `overallStatus` and `coverageComplete` describe static checks on the supplied files; neither establishes runtime health or production readiness.
+
 **Status Codes:**
 
 - `200 OK`: The uploaded project was accepted and analyzed.
@@ -734,9 +736,9 @@ The error handler avoids exposing internal implementation details. Expected erro
 - Analyze Dockerfile content as text and never execute it.
 - Limit Dockerfile content to 100,000 characters.
 - Limit multipart uploads by file count, per-file size, total size, path length, and project name length.
-- Configure Spring multipart limits explicitly and set `file-size-threshold=0B` so the application does not add application-level disk spooling for small parts.
+- With `file-size-threshold=0B`, the servlet container can spool nonempty multipart parts to temporary disk storage immediately. The server needs writable temporary storage.
 - Normalize and validate uploaded paths before use; reject absolute paths, drive-letter paths, traversal segments, and control characters.
-- Read uploaded bytes only for the request and do not persist project files; acknowledge that the servlet container may spool multipart parts to temporary storage.
+- Read uploaded bytes only for the request. The application does not persist project files.
 - Return evidence only as `KEYWORD [line N]`; never return instruction arguments, URLs, credentials, environment values, JSON secrets, or shell command text.
 - Do not invoke Docker, containers, shell commands, external services, or AI services for Dockerfile analysis.
 - Parse dependency XML without DOCTYPE, external entities, or external DTD/schema access, and parse dependency JSON with bounded stream constraints.
@@ -748,7 +750,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Health and reliability analysis does not execute healthchecks, verify runtime health, enforce resource limits, or inspect Kubernetes, external monitoring, or platform behavior. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
-The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
+The Project Analysis tab validates selected files and their editable relative paths, then builds browser `FormData` with one `files` part per file. The frontend relies on the browser to set the multipart boundary and checks path length and duplicates using the transmitted filename (`"` is represented as `%22`). The result view presents the aggregate status alongside explicit coverage, module summaries, file inventory, findings, remediation, and limitations. It renders the six statuses distinctly and does not display source content, raw credential values, or arbitrary upload error bodies. Website and standalone Dockerfile requests continue to use JSON.
 
 ## 7. Implementation Status
 

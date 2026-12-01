@@ -34,18 +34,16 @@ function getErrorMessage(payload: unknown, status: number): string {
   return `Request failed with HTTP ${status}.`
 }
 
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function post(path: string, body: string | FormData): Promise<unknown> {
   let response: Response
+  const json = typeof body === 'string'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (json) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    })
+    response = await fetch(path, { method: 'POST', headers, body })
   } catch {
     throw new ApiError(
       'Could not reach the ShipShape backend. Make sure it is running on port 8080.',
@@ -53,15 +51,24 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
     )
   }
 
-  const payload = await readJson(response)
-
   if (!response.ok) {
+    // An upload error may come from a proxy; don't render arbitrary response text.
+    const payload = json ? await readJson(response) : null
     throw new ApiError(getErrorMessage(payload, response.status), response.status)
   }
 
+  const payload = await readJson(response)
   if (!payload || typeof payload !== 'object') {
     throw new ApiError('The backend returned an unexpected response.', response.status)
   }
 
-  return payload as T
+  return payload
+}
+
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
+  return (await post(path, JSON.stringify(body))) as T
+}
+
+export function postFormData(path: string, body: FormData): Promise<unknown> {
+  return post(path, body)
 }

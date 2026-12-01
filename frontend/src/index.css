@@ -120,6 +120,7 @@ textarea {
 
 .check-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 16px;
   border-bottom: 1px solid var(--border);
@@ -263,6 +264,26 @@ textarea {
 
 .dockerfile-safety-note {
   margin: 8px 0 0;
+}
+
+.project-file-picker {
+  max-width: 100%;
+}
+
+.project-file-list {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 4px;
+  margin-bottom: 16px;
+  list-style: none;
+}
+
+.project-file-list li + li {
+  margin-top: 10px;
+}
+
+.project-result {
+  overflow-wrap: anywhere;
 }
 
 .form-actions {
@@ -453,6 +474,10 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.project-modules {
+  margin-top: 14px;
 }
 
 .header-row {

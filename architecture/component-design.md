@@ -12,7 +12,7 @@ The current implementation reports results with `PASS`, `WARNING`, `FAIL`, `NOT_
 
 **Technology:** React and TypeScript
 
-The frontend provides the user interface for submitting a website URL, pasting Dockerfile content, and viewing analysis results. It displays the status of each check and provides explanations and improvement suggestions where applicable. The frontend currently provides no project upload interface.
+The frontend provides Website Check, Dockerfile Analysis, and Project Analysis tabs. Project Analysis validates file sizes and normalized, editable relative paths before appending each file to `FormData` with the relative filename. The existing `/api` development proxy forwards the multipart request. The results show the overall status separately from coverage, with module summaries, the file inventory, findings, suggested actions, and limitations.
 
 ### 2.2 Backend REST API
 
@@ -145,12 +145,12 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 
 ## 3. Component Interactions
 
-1. The user submits a website URL or pastes Dockerfile content through the frontend.
-2. The frontend sends the request to the backend REST API.
+1. The user submits a website URL, pastes Dockerfile content, or selects project files and edits their relative paths in the frontend.
+2. The frontend sends JSON for website and standalone Dockerfile checks or `multipart/form-data` for project analysis.
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through the shared pipeline.
+6. For multipart project analysis, the backend validates the files with the Project Input Service and runs eight analyzers: Dockerfile, Compose, secrets, environment, ignore files, Spring Boot configuration, dependencies, and health/reliability.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 

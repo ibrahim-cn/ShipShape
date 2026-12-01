@@ -1,0 +1,39 @@
+{
+  "branch": "feature/week-07-system-integration",
+  "base_commit": "67020ef60064aa12cdb002d3b68c447fc9d37b73",
+  "file_count": 445,
+  "source_sha256": "d2741f0442c2e46585c5aaf742a140d69ab0427990307d91646e5e8517e94f27",
+  "status_sha256": "63c9ce521e90e3c856351d1d3ae3358ec42bb1149429b6a5ee1d7da5aec1bd6e",
+  "worktrees_sha256": "0be4d0e1a516ce63f54b4346ec4329c104a97a72b11a9232bbd328e217ed14a4",
+  "copied_png_dimensions": {
+    "dockerfile.png": [
+      1440,
+      1100
+    ],
+    "nested-inventory.png": [
+      390,
+      844
+    ],
+    "project-corrected.png": [
+      1440,
+      1100
+    ],
+    "project-findings.png": [
+      1440,
+      1100
+    ],
+    "project-risky.png": [
+      1440,
+      1100
+    ],
+    "upload-validation.png": [
+      1440,
+      1100
+    ],
+    "website.png": [
+      1440,
+      1100
+    ]
+  },
+  "clean_source": true
+}
