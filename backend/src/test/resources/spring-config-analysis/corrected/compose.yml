@@ -1,0 +1,8 @@
+services:
+  app:
+    image: example/spring-config-demo:1.0
+    build: .
+    user: "1001:1001"
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, java, -version]

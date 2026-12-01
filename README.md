@@ -16,14 +16,14 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile and Compose analysis, static secret detection, environment configuration analysis, and ignore-file analysis**
+**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, and Spring Boot configuration analysis**
 
 ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, static secret detection, environment configuration, and ignore-file analyzers through a shared pipeline.
+The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a shared pipeline.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
@@ -31,7 +31,7 @@ The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `N
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **242 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 216 tests from Task 5.
+- The backend test suite completed with **272 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 242 tests from Task 6.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
@@ -193,6 +193,22 @@ Lookups use uploaded declarations with directory and simple profile scoping. Exa
 
 Matching is bounded and uses uploaded data only. Unsupported syntax, missing policies, ambiguous contexts, and limits produce `NOT_CHECKED` findings. Evidence withholds pattern text, evaluated path values, and parser details. A passing result applies to the evaluated paths; it does not establish what Git tracks or what a real Docker build will receive. See the [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 6 verification](evidence/task-06/README.md).
 
+### Static Spring Boot Configuration Analysis
+
+`SPRING_CONFIG` evaluates explicit production settings in uploaded `application.properties`, `application.yml`/`.yaml`, and their profile-specific variants. It groups files by upload directory, evaluates `prod` and `production` separately, and applies later relevant documents within a file before overlaying profile-specific files on base files. Development profiles and `src/test/` files do not establish production coverage.
+
+| Rule | Check |
+|---|---|
+| `SPRING-001` | Usable, supported production configuration. |
+| `SPRING-002` | Wildcard or sensitive Actuator web exposure. |
+| `SPRING-003` | An explicitly enabled H2 development console. |
+| `SPRING-004` | Detailed errors, stack traces, or exception information in responses. |
+| `SPRING-005` | Verbose production logging and SQL logging. |
+| `SPRING-006` | Automatic schema mutations, including destructive creation modes. |
+| `SPRING-007` | Explicitly disabled HttpOnly or Secure servlet session cookies. |
+
+The analyzer does not load Spring runtime configuration, follow imports, or resolve placeholders. Unresolved or conflicting settings are reported as `NOT_CHECKED`. Findings keep the uploaded file and source line without returning configuration values. See the [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 7 verification](evidence/task-07/README.md).
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -203,7 +219,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for dependencies, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for dependencies, CI/CD, health/reliability, and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -401,7 +417,7 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG"],
   "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
@@ -532,6 +548,10 @@ Upload the synthetic [risky and corrected projects](backend/src/test/resources/e
 
 Upload the [risky and corrected projects](backend/src/test/resources/ignore-analysis/README.md) using the [Task 6 reproduction command](evidence/task-06/README.md#live-reproduction). Both use the Dockerfile-specific policy. The risky project reports `IGNORE=FAIL` because a sensitive candidate remains in the Docker context; the corrected project has no ignore warnings or failures. Its nested source scope still has no applicable dependency/output paths to check.
 
+### Scenario 9: Spring Boot Configuration Through the Project Endpoint
+
+Use the [Task 7 reproduction command](evidence/task-07/README.md#live-reproduction) to upload the [risky and corrected projects](backend/src/test/resources/spring-config-analysis/README.md). The risky fixture reports `SPRING_CONFIG=FAIL` for destructive schema configuration and warns on other production settings. The corrected production overlay passes all seven evaluated checks even though the development file still contains development settings. The regression fixture reports `NOT_CHECKED` for conflicting, unresolved, imported, or malformed inputs.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -546,7 +566,7 @@ mvn test
 The current verification run recorded:
 
 ```text
-Tests run: 242, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 272, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -566,10 +586,11 @@ This runs the TypeScript check and the Vite production build. The current implem
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
 - Compose analysis parses each file independently. Environment analysis checks whether a relative `env_file` exists in the uploads; it does not resolve Compose overrides or runtime interpolation.
-- Dockerfile, Compose, static secret detection, environment configuration, and ignore-file analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
 - Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
-- Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics. It does not inspect external secret stores or apply production-specific Spring policy.
+- Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics or inspect external secret stores. Spring-specific production policy is assessed by `SPRING_CONFIG`.
 - Ignore-file analysis does not read Git tracking state, global excludes, or host files. It supports case-sensitive matching and a documented subset of Git/Docker patterns and local build contexts. It does not infer which descendants of a directory copy are individually needed.
+- Spring Boot configuration analysis does not reconstruct arbitrary configuration locations, framework defaults, runtime profiles, or deployment access controls. It evaluates supported supplied production candidates only.
 - ZIP input, GitHub repository input, and project upload UI are not implemented.
 - AWS deployment is not completed, and the application is not publicly deployed.
 - The frontend currently relies on the Vite development proxy and requires the backend to be running locally.
@@ -590,7 +611,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 static environment analysis, and Task 6 ignore-file analysis are implemented.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 environment analysis, Task 6 ignore-file analysis, and Task 7 Spring Boot configuration analysis are implemented.
 
 ## GitHub Issues
 

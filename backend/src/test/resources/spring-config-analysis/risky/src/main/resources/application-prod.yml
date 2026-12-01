@@ -1,0 +1,20 @@
+management:
+  endpoints.web.exposure.include: "*"
+spring:
+  h2.console.enabled: true
+  jpa:
+    hibernate.ddl-auto: create-drop
+    show-sql: true
+  web.error:
+    include-stacktrace: always
+    include-message: on-param
+    include-binding-errors: never
+    include-exception: false
+debug: true
+logging.level.root: DEBUG
+server.servlet.session.cookie:
+  http-only: false
+  secure: false
+---
+spring.config.activate.on-profile: prod
+trace: true

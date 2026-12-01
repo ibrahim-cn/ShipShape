@@ -1,0 +1,2 @@
+spring.config.import: "optional:https://config.example.invalid/SyntheticSpringTask07ImportNeverEcho"
+debug: false

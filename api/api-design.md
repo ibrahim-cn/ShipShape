@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Docker Compose, static secret detection, environment configuration, and ignore-file analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, static secret detection, environment configuration, and ignore-file analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -415,6 +415,24 @@ Compose build paths must be literal, local, relative, and resolvable against nor
 
 Each policy is limited to 100,000 characters, 3,000 lines, 512 characters per line, and 1,000 patterns. Project budgets cap retained patterns at 4,000, Compose build descriptors at 64, matching work at 4,000,000 units, and findings at 240. `IGNORE.NOT_CHECKED`, `IGNORE.PARSE_ERROR`, and `IGNORE.LIMIT` make incomplete coverage explicit. Unreadable files remain `UNSUPPORTED`; malformed or over-limit ignore files report `PARSE_ERROR` in the inventory. Findings expose normalized uploaded filenames as existing metadata, line numbers when available, and category-only evidence. They do not include policy text, matched values, raw Compose paths, or exception details.
 
+**Static Spring Boot Configuration Rules (`SPRING_CONFIG`):**
+
+| Rule ID | Check | Status logic |
+|---|---|---|
+| `SPRING-001` | Production configuration coverage | A usable supplied production candidate passes the coverage check. Missing, conflicted, unsupported, or unresolved production evidence is `NOT_CHECKED`. This does not determine the runtime profile. |
+| `SPRING-002` | Management web exposure | Warn on configured wildcard exposure or included sensitive endpoints after supported exclusions and disable settings. `exclude=*`, management port `-1`, or maximum permitted access `none` can establish explicit disablement. Named endpoints respect supported legacy enablement and current access settings; conflicts are `NOT_CHECKED`. |
+| `SPRING-003` | Development console | Warn if the supplied production settings explicitly enable the H2 console. |
+| `SPRING-004` | Error disclosure | Warn on configured stack traces, error messages, binding errors, or exception details. Support legacy `server.error.*` and current `spring.web.error.*` settings; conflicting aliases are `NOT_CHECKED`. |
+| `SPRING-005` | Verbose production logging | Warn on explicit `debug` or `trace`, DEBUG/TRACE root logging, or SQL statement logging. |
+| `SPRING-006` | Database schema mutation | Hibernate `create` and `create-drop` fail, `update` warns, and `none` and `validate` pass. Conflicts with supplied native Hibernate settings are `NOT_CHECKED`. |
+| `SPRING-007` | Session cookie protection | Warn when HttpOnly or Secure is explicitly disabled for servlet session cookies. Actual cookies and HTTPS depend on deployment. |
+
+Supported input is UTF-8 `application.properties`, `application.yml`/`.yaml`, and the corresponding `application-<profile>` filenames. `prod` and `production` are recognized from filenames, supported single literal document selectors (`spring.config.activate.on-profile` or `spring.profiles`), or a single literal base `spring.profiles.active`. Files are grouped by their parent upload directory, with `src/test/` excluded. Later applicable documents in each file override earlier ones; the supported profile-file overlay takes precedence over base files. Conflicting competing values within the same precedence rank are not selected arbitrarily. These are static production candidates, not a reconstruction of Spring Boot's complete configuration loading order.
+
+The parser supports properties continuations and escapes, conventional multi-document properties separators, and YAML documents with scalar or scalar-list settings. YAML alias references, custom tags, duplicate mapping keys, and malformed input are rejected. Indexed property lists, complex profile selectors, runtime placeholders (including defaults), and conflicting values cannot establish a passing check. Relevant imports or unsupported loading directives invalidate affected effective decisions; their targets are not read. Rules assess explicit settings and do not claim runtime access, TLS state, or framework defaults.
+
+Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per physical line, 4,096 characters per logical value or properties line, 240 characters per key, 16 documents and 1,500 settings per file, YAML depth 20 and 8,000 nodes, 128 list entries, 128 documents and 6,000 settings per project, and 240 findings. `SPRING_CONFIG.NOT_CHECKED`, `SPRING_CONFIG.PARSE_ERROR`, and `SPRING_CONFIG.LIMIT` report missing, rejected, or bounded input. Findings use normalized filenames, available line numbers and category-only evidence. Raw values, fallback text, import targets, and parser exception messages are never returned by this analyzer.
+
 **Task 3.1 Traceability:**
 
 | Requirement | Implementation method | Primary test | Demonstration fixture | Remaining limitation |
@@ -464,7 +482,7 @@ Each policy is limited to 100,000 characters, 3,000 lines, 512 characters per li
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG"],
   "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
@@ -521,10 +539,11 @@ Each policy is limited to 100,000 characters, 3,000 lines, 512 characters per li
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Dockerfile, Docker Compose, static secret text, static environment configuration, and ignore-file rules are implemented in the shared project pipeline.",
+    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, and Spring Boot configuration rules are implemented in the shared project pipeline.",
     "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
     "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
     "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
+    "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
     "ZIP input and GitHub repository input are not implemented.",
     "Uploaded files are not executed, built, or sent to external services."
   ]
@@ -538,7 +557,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment and ignore analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment, ignore, and Spring Boot analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -637,7 +656,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, and ignore-file analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
 
@@ -667,6 +686,7 @@ The frontend displays the complete website-check response and provides a separat
 - Ten production-readiness Compose rules: structure, image version policy, privileged containers, container user, Docker socket access, host network isolation, published ports, healthcheck configuration, restart policy, and risky volume mounts, with supporting parser, image/build, and narrow environment-secret findings
 - Eight static secret-detection rules: password/secret assignments, AWS credentials, API keys/tokens, GitHub tokens, PEM private keys, URL credentials, environment fallbacks, and Dockerfile literal assignments
 - Eight static environment configuration rules and six bounded Git/Docker ignore rules
+- Seven static Spring Boot production configuration rules with file and line provenance
 - Secret-safe evidence that never includes instruction arguments, environment values, or detected credential values
 
 The website-check, Dockerfile-analysis, and project-analysis endpoints are implemented in the backend and covered by automated backend tests.
@@ -675,7 +695,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for dependencies, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
+- Analyzers for dependencies, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

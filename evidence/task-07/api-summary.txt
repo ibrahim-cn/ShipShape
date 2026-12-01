@@ -1,0 +1,25 @@
+Task 7 live API verification (Java 17; loopback)
+GET /api/health: HTTP 200
+POST /api/projects/analyze/files: HTTP 200 for both projects, regression, and boundary probes
+Implemented modules: DOCKERFILE, COMPOSE, SECRETS, ENVIRONMENT, IGNORE, SPRING_CONFIG
+
+Fixture    Files  Overall      SPRING_CONFIG  DOCKERFILE  COMPOSE  SECRETS      ENVIRONMENT  IGNORE       Total  Spring findings
+Risky      9      FAIL         FAIL           PASS        PASS     FAIL         PASS         NOT_CHECKED  64     14
+Corrected  9      NOT_CHECKED  PASS           PASS        PASS     NOT_CHECKED  PASS         NOT_CHECKED  63     14
+
+Rule        Risky                Corrected
+SPRING-001  PASS 1               PASS 1
+SPRING-002  WARNING 1            PASS 1
+SPRING-003  WARNING 1            PASS 1
+SPRING-004  PASS 2, WARNING 2    PASS 4
+SPRING-005  WARNING 4            PASS 4
+SPRING-006  FAIL 1               PASS 1
+SPRING-007  WARNING 2            PASS 2
+
+The base and production files were classified CONFIG and ANALYZED. Risk findings had file and line provenance in the production overlay.
+Both projects had resolved Spring coverage, but overall coverageComplete=false due to other incomplete modules.
+Regression: SPRING_CONFIG NOT_CHECKED, 29 Spring findings, with explicit unresolved value, conflict, import, and malformed-input handling.
+
+Boundary probes confirmed host-only placeholders remained unresolved, malformed/tagged YAML was rejected, and overlong input produced SPRING_CONFIG.LIMIT and inventory PARSE_ERROR.
+Complete responses omitted checked synthetic credential values, defaults, import targets, and parser markers.
+Compiled-code review checked 18 classes. The temporary backend was stopped and the loopback port confirmed closed.

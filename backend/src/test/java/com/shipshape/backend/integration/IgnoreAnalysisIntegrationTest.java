@@ -43,7 +43,9 @@ class IgnoreAnalysisIntegrationTest {
     @Test
     void riskyFixtureReportsAllSixRulesAndPreservesExistingAnalyzers() throws Exception {
         Result result = fixture("risky");
-        assertEquals(Set.of("IGNORE", "ENVIRONMENT", "SECRETS", "COMPOSE", "DOCKERFILE"), Set.copyOf(result.response().implementedModules()));
+        assertEquals(Set.of("SPRING_CONFIG", "IGNORE", "ENVIRONMENT", "SECRETS", "COMPOSE", "DOCKERFILE"),
+                Set.copyOf(result.response().implementedModules()));
+        assertEquals("NOT_CHECKED", moduleStatus(result, "SPRING_CONFIG"));
         assertEquals("FAIL", moduleStatus(result, "IGNORE"));
         assertEquals("FAIL", moduleStatus(result, "SECRETS"));
         assertTrue(result.response().findings().stream().anyMatch(finding -> "DOCKER-001".equals(finding.getRuleId())

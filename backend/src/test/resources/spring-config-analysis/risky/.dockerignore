@@ -1,0 +1,15 @@
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+**/credentials.json
+**/id_rsa
+!**/.env.example
+.git
+**/.DS_Store
+**/.idea
+**/.vscode
+**/*.log
+**/*.pid
+**/*.tmp
