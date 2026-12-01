@@ -172,4 +172,4 @@ Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the eight project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, CI/CD and vulnerability analyzers, project upload UI, and AWS deployment remain planned.
+The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. The backend implements the shared findings model, coverage reporting, and eight project analyzers. See the [Week 7 verification](../evidence/week-07/README.md) and [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md). ZIP input, GitHub repository input, CI/CD analysis, vulnerability analysis, and AWS deployment are not implemented.
