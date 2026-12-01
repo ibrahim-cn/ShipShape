@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection and environment configuration analysis. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
+ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection, environment configuration, and ignore-file analysis. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
 
 The current implementation reports results with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` statuses. Rule-specific severities are `INFO`, `LOW`, `MEDIUM`, and `HIGH`. Explanations, recommendations, evidence, limitations, and explicit coverage metadata are returned where applicable.
 
@@ -103,7 +103,15 @@ Dotenv parsing detects malformed assignments, unusual names, and duplicates; adj
 
 The module caps input characters, lines, line length, YAML depth and aliases, retained declaration/reference records, and finding counts. Missing input, bounded scans, unsafe YAML and unclassifiable expressions are visible through `NOT_CHECKED`, `incompleteModules`, and relevant inventory entries. Explanations and masked evidence are generated from fixed text; they contain no raw values, fallbacks, explicit error text, source lines, or unresolved `env_file` paths.
 
-### 2.11 Result Formatter
+### 2.11 Static Ignore File Analyzer
+
+`IgnoreProjectAnalyzer` is the fifth shared `ProjectAnalyzer`. `ProjectInputService` classifies text ignore policies as `IGNORE_CONFIG` before recognizing Dockerfile variants. `IgnoreFileAnalysisService` compares uploaded paths and representative probes against Git and Docker ignore policies, then reports the results through the existing findings and inventory models.
+
+Git walks each candidate's ancestors, applies the deepest applicable policy first when choosing a decision, and stops at an excluded parent. Docker applies ordered matches against the candidate path and its parents within a selected context. The analyzer reuses the restricted Compose parser to obtain literal local context and Dockerfile hints. The Dockerfile-specific policy takes precedence over the context-root policy, including when the specific policy is unusable. The Dockerfile analyzer's `DOCKER-006` continues to check availability only.
+
+`IgnorePatternMatcher` uses bounded iterative matching, without compiling uploaded patterns into backtracking regular expressions. Policy, context, matching-work, and finding limits produce explicit incomplete coverage. Internal patterns, path decisions, and parser details are not serialized; findings include fixed descriptions, normalized uploaded filenames, line numbers when available, and category-only evidence.
+
+### 2.12 Result Formatter
 
 This component combines findings into a consistent result structure.
 
@@ -116,7 +124,7 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, static secret detection, and static environment configuration analyzers through the shared pipeline.
+6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, secret, environment, and ignore-file analyzers through the shared pipeline.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 
@@ -128,14 +136,14 @@ The URL Safety Validator blocks requests to localhost, private IP addresses, and
 
 Multipart input is limited by file count, per-file size, total size, path length, and project name length. Paths are normalized and checked for absolute paths, drive letters, traversal segments, empty segments, and control characters.
 
-Dockerfile analysis is limited to static text inspection. Compose and Spring YAML analysis use restricted data-only parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment analysis uses only the uploaded project; it reads no host environment variables or host files. Uploaded content is never executed, built, persisted by application code, or sent to external services.
+Dockerfile analysis is limited to static text inspection. Compose and Spring YAML analysis use restricted data-only parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment and ignore analysis use only uploaded input; they do not access host environment variables, Git settings, or the host filesystem. Uploaded content is never executed, built, persisted by application code, or sent to external services.
 
 ## 5. Scope and Limitations
 
-ShipShape focuses on basic website readiness checks, rule-based Dockerfile and Docker Compose analysis, bounded static secret detection and environment analysis, and a shared backend pipeline for future analyzers. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, `.dockerignore` rule evaluation, Compose override merging, runtime variable resolution, credential validation, or a complete security audit. Static environment analysis does not model all shell, Docker build-stage, or Spring runtime semantics. Its results do not guarantee complete website, image, application, or infrastructure security.
+ShipShape focuses on basic website readiness checks and bounded static Dockerfile, Compose, secret, environment, and ignore-file analysis. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, Compose override merging, runtime variable resolution, or credential validation. Ignore matching does not reproduce Git tracking state or a live Docker build. Static environment analysis does not model all shell, Docker build-stage, or Spring runtime semantics.
 
-Dockerfile, Compose, static secret detection, and static environment configuration rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
+Dockerfile, Compose, static secret detection, environment configuration, and ignore-file rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the four project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.
+The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the five project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.

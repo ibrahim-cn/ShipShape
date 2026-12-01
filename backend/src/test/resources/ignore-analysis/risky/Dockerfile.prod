@@ -1,0 +1,7 @@
+FROM node:20-alpine
+WORKDIR /app
+COPY package.json ./
+COPY ["src/main.js", "src/main.js"]
+USER 1001
+HEALTHCHECK CMD node --version
+CMD ["node", "src/main.js"]

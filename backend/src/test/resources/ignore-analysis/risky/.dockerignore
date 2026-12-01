@@ -1,0 +1,4 @@
+# This policy is shadowed by the Dockerfile-specific policy.
+.env
+node_modules
+.git

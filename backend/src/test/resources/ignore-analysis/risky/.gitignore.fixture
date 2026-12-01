@@ -1,0 +1,5 @@
+# Deliberately incomplete synthetic Git policy.
+.env
+!.env
+*.pem
+!src/main.js

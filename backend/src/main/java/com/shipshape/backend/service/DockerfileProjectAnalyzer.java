@@ -57,7 +57,7 @@ public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
                 findings.addAll(dockerfileAnalysisService.analyze(
                         file.path(),
                         file.content(),
-                        hasEffectiveDockerignore(context, file)
+                        hasDockerignoreUpload(context, file)
                 ).getFindings());
             } catch (RuntimeException ex) {
                 findings.add(errorFinding(file.path()));
@@ -84,12 +84,13 @@ public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
                 .toList();
     }
 
-    private boolean hasEffectiveDockerignore(ProjectContext context, ProjectFile dockerfile) {
+    private boolean hasDockerignoreUpload(ProjectContext context, ProjectFile dockerfile) {
         int separator = dockerfile.path().lastIndexOf('/');
         String directory = separator >= 0 ? dockerfile.path().substring(0, separator + 1) : "";
         String expectedPath = directory + ".dockerignore";
+        String specificPath = dockerfile.path() + ".dockerignore";
         return context.files().stream()
-                .anyMatch(file -> expectedPath.equals(file.path())
+                .anyMatch(file -> (expectedPath.equals(file.path()) || specificPath.equals(file.path()))
                         && file.textContent()
                         && !file.content().isBlank());
     }

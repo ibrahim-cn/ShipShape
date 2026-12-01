@@ -1,0 +1,2 @@
+# Deliberately excludes a needed source in this directory.
+*.js

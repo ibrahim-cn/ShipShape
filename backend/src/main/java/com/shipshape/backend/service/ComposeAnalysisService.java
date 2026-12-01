@@ -69,6 +69,63 @@ public class ComposeAnalysisService {
             "Unsafe YAML tags are rejected, and alias, nesting-depth, and document-size limits are applied."
     );
 
+    /** Reuses the restricted Compose parser. These inputs are internal and never serialized. */
+    LocalBuilds readLocalBuilds(String content, int remaining) {
+        if (content == null || content.isBlank() || content.length() > MAX_CONTENT_LENGTH) {
+            return new LocalBuilds(List.of(), true, false);
+        }
+        try {
+            ParsedCompose parsed = parse(content);
+            Map<String, Object> root = stringKeyedMap(parsed.root());
+            Map<String, Object> services = extractServices(parsed.root());
+            if (parsed.documentCount() != 1 || services == null || root == null || root.containsKey("include")) {
+                return new LocalBuilds(List.of(), true, false);
+            }
+            List<LocalBuild> builds = new ArrayList<>();
+            boolean incomplete = false;
+            for (Map.Entry<String, Object> entry : services.entrySet()) {
+                Map<String, Object> service = stringKeyedMap(entry.getValue());
+                if (service == null || service.containsKey("extends")) {
+                    incomplete = true;
+                    continue;
+                }
+                if (!service.containsKey("build")) {
+                    continue;
+                }
+                if (builds.size() >= remaining) {
+                    return new LocalBuilds(List.copyOf(builds), true, true);
+                }
+                Object build = service.get("build");
+                String context;
+                String dockerfile;
+                if (build instanceof String value) {
+                    context = value;
+                    dockerfile = "Dockerfile";
+                } else if (build instanceof Map<?, ?> map && !map.containsKey("dockerfile_inline")
+                        && !map.containsKey("additional_contexts")) {
+                    context = map.get("context") instanceof String value ? value
+                            : map.containsKey("context") ? null : ".";
+                    dockerfile = map.get("dockerfile") instanceof String value ? value
+                            : map.containsKey("dockerfile") ? null : "Dockerfile";
+                } else {
+                    context = null;
+                    dockerfile = null;
+                }
+                builds.add(new LocalBuild(context, dockerfile,
+                        line(parsed.lines(), servicePath(entry.getKey()) + ".build")));
+            }
+            return new LocalBuilds(List.copyOf(builds), incomplete, false);
+        } catch (RuntimeException ex) {
+            return new LocalBuilds(List.of(), true, false);
+        }
+    }
+
+    record LocalBuild(String context, String dockerfile, Integer line) {
+    }
+
+    record LocalBuilds(List<LocalBuild> builds, boolean incomplete, boolean limited) {
+    }
+
     public ComposeAnalysisResponse analyze(String filePath, String content) {
         List<Finding> findings = new ArrayList<>();
         String fileName = fileName(filePath);

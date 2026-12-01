@@ -57,6 +57,20 @@ class ProjectInputServiceTest {
     }
 
     @Test
+    void classifiesIgnorePoliciesBeforeDockerfileVariants() {
+        ProjectContext context = service.buildContext(List.of(
+                file(".gitignore", "*.log\n"),
+                file("src/.gitignore", "*.tmp\n"),
+                file("packaging/.dockerignore", "dist\n"),
+                file("packaging/Dockerfile.release.dockerignore", "*.env\n"),
+                file("packaging/Dockerfile.release", "FROM alpine:3.20\n")
+        ), "ignore-types");
+
+        assertEquals(List.of(ProjectFileType.IGNORE_CONFIG, ProjectFileType.IGNORE_CONFIG, ProjectFileType.IGNORE_CONFIG,
+                ProjectFileType.IGNORE_CONFIG, ProjectFileType.DOCKERFILE), context.files().stream().map(f -> f.type()).toList());
+    }
+
+    @Test
     void rejectsNoFiles() {
         assertThrows(BadRequestException.class, () -> service.buildContext(List.of(), "demo"));
     }

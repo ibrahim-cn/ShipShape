@@ -1,0 +1,24 @@
+Task 6 live API verification (Java 17; loopback)
+GET /api/health: HTTP 200
+POST /api/projects/analyze/files: HTTP 200 for both fixtures and all probes
+Implemented modules: DOCKERFILE, COMPOSE, SECRETS, ENVIRONMENT, IGNORE
+
+Fixture    Files  Overall      IGNORE       DOCKERFILE  COMPOSE  SECRETS      ENVIRONMENT  Total  IGNORE findings
+Risky      10     FAIL         FAIL         PASS        PASS     FAIL         PASS         55     15
+Corrected  10     NOT_CHECKED  NOT_CHECKED  PASS        PASS     NOT_CHECKED  PASS         55     15
+
+Rule        Risky                     Corrected
+IGNORE-001  PASS 2                    PASS 2
+IGNORE-002  PASS 1                    PASS 1
+IGNORE-003  FAIL 1, WARNING 2         PASS 3
+IGNORE-004  WARNING 2, NOT_CHECKED 1  PASS 2, NOT_CHECKED 1
+IGNORE-005  WARNING 3                 PASS 3
+IGNORE-006  PASS 1, WARNING 2         PASS 3
+
+Both builds selected Dockerfile.prod.dockerignore, reported as IGNORE_CONFIG and ANALYZED.
+The corrected source scope lacks applicable dependency/output inputs. Overall coverageComplete=false in both responses.
+
+Live boundary probes: missing policy and unsafe/unavailable contexts stayed NOT_CHECKED;
+malformed and overlong policies emitted IGNORE.PARSE_ERROR or IGNORE.LIMIT and inventory PARSE_ERROR.
+All full responses withheld six checked synthetic values, patterns, and path/error markers.
+The temporary backend was stopped, and the loopback port was confirmed closed.

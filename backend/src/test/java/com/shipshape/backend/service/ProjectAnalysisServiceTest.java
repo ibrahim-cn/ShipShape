@@ -188,6 +188,20 @@ class ProjectAnalysisServiceTest {
     }
 
     @Test
+    void dockerfileSpecificPolicySupportsPresenceCheckWithoutBeingParsedAsADockerfile() {
+        String policy = "app/Dockerfile.prod.dockerignore";
+        ProjectAnalysisResponse response = service.analyzeFiles(List.of(
+                textFile("app/Dockerfile.prod", "FROM node:20\nCOPY . .\n"),
+                textFile(policy, "node_modules\n")
+        ), "demo");
+
+        assertTrue(response.findings().stream().anyMatch(finding -> "DOCKER-006".equals(finding.getRuleId())
+                && "PASS".equals(finding.getStatus())));
+        assertFalse(response.findings().stream().anyMatch(finding -> "DOCKERFILE".equals(finding.getCategory())
+                && policy.equals(finding.getFilePath())));
+    }
+
+    @Test
     void isolatesAnalyzerFailuresWithoutLosingCoverageReporting() {
         ProjectAnalysisService failingService = new ProjectAnalysisService(
                 new ProjectInputService(),

@@ -16,14 +16,14 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile and Compose analysis, static secret detection, and static environment configuration analysis**
+**Local prototype with website readiness, Dockerfile and Compose analysis, static secret detection, environment configuration analysis, and ignore-file analysis**
 
 ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, static secret detection, and static environment configuration analyzers through a shared pipeline.
+The backend-only project endpoint runs Dockerfile, Compose, static secret detection, environment configuration, and ignore-file analyzers through a shared pipeline.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
@@ -31,7 +31,7 @@ The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `N
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **216 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, up from 180 before Task 5.
+- The backend test suite completed with **242 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 216 tests from Task 5.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
@@ -100,7 +100,7 @@ The analyzer checks:
 3. `DOCKER-003`: `USER root` or `USER 0` in the final-stage chain is a warning; a literal non-root user passes; missing or variable users are `NOT_CHECKED`.
 4. `DOCKER-004`: an explicit `WORKDIR` in the final-stage chain passes; a missing working directory is a warning.
 5. `DOCKER-005`: an explicit `CMD` or `ENTRYPOINT` in the final-stage chain passes; a missing explicit startup command is a warning.
-6. `DOCKER-006`: remote `ADD`, broad `COPY` without `.dockerignore`, and archive `ADD` produce warnings; plain `COPY` passes. `.dockerignore` rules are not parsed.
+6. `DOCKER-006`: remote `ADD`, broad `COPY` without a supplied ignore policy, and archive `ADD` produce warnings; plain `COPY` passes. Its policy check detects a nonblank adjacent `.dockerignore` or a Dockerfile-specific policy. Use `IGNORE` for rule evaluation against a resolved build context.
 7. `DOCKER-007`: explicit broad permission patterns such as `chmod 777` or `COPY --chmod=0777` produce warnings.
 8. `DOCKER.SYNTAX`: unsupported instruction keywords are reported as `NOT_CHECKED` instead of being silently treated as valid.
 
@@ -178,6 +178,21 @@ The multipart endpoint runs the `ENVIRONMENT` module on `.env` and `.env.*` vari
 
 Lookups use uploaded declarations with directory and simple profile scoping. Example files and Compose container assignments do not establish interpolation inputs. The module resolves `env_file` paths lexically against the upload inventory; it never reads host environment variables or host files, executes uploaded content, calls external services, or persists uploads. Findings use category-only evidence and withhold values, defaults, custom error text, and parser input. Unsupported input, parse failures, and limits leave coverage explicitly incomplete. See [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 5 verification](evidence/task-05/README.md).
 
+### Static Ignore File Analysis
+
+`IGNORE` evaluates UTF-8 root and nested `.gitignore`, context-root `.dockerignore`, and `<Dockerfile>.dockerignore` files against uploaded paths and representative probes. Git patterns are scoped to their ignore file's directory and cannot reopen a descendant of an excluded parent unless the parent is included first. Docker patterns are scoped to the build context, apply to paths and their parents, and honor a supplied Dockerfile-specific policy ahead of the context-root policy.
+
+| Rule | Check |
+|---|---|
+| `IGNORE-001` | Root and nested Git ignore policy availability and syntax. |
+| `IGNORE-002` | Local Docker build context and effective ignore policy selection. |
+| `IGNORE-003` | Sensitive-path candidates that remain included. |
+| `IGNORE-004` | Dependency and generated-output paths that remain included. |
+| `IGNORE-005` | Local artifacts or Docker repository metadata that remain included. |
+| `IGNORE-006` | Relevant project sources, manifests, or literal Docker inputs excluded by the policy. |
+
+Matching is bounded and uses uploaded data only. Unsupported syntax, missing policies, ambiguous contexts, and limits produce `NOT_CHECKED` findings. Evidence withholds pattern text, evaluated path values, and parser details. A passing result applies to the evaluated paths; it does not establish what Git tracks or what a real Docker build will receive. See the [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 6 verification](evidence/task-06/README.md).
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -188,7 +203,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for dependencies, ignore files, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for dependencies, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -386,7 +401,7 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE"],
   "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
@@ -513,6 +528,10 @@ Submitting the files in `secret-detection/regression/` through the same endpoint
 
 Upload the synthetic [risky and corrected projects](backend/src/test/resources/environment-analysis/README.md) using the [Task 5 reproduction command](evidence/task-05/README.md#live-reproduction). Preserve nested multipart filenames, such as `config/app.env`. The live risky project returned `FAIL` for `ENVIRONMENT` (28 module findings); the corrected project returned `WARNING` (19 module findings) because one externally supplied variable still needs deployment verification. Both returned HTTP 200 and omitted fixture values, defaults, and custom error messages.
 
+### Scenario 8: Ignore Files Through the Project Endpoint
+
+Upload the [risky and corrected projects](backend/src/test/resources/ignore-analysis/README.md) using the [Task 6 reproduction command](evidence/task-06/README.md#live-reproduction). Both use the Dockerfile-specific policy. The risky project reports `IGNORE=FAIL` because a sensitive candidate remains in the Docker context; the corrected project has no ignore warnings or failures. Its nested source scope still has no applicable dependency/output paths to check.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -527,7 +546,7 @@ mvn test
 The current verification run recorded:
 
 ```text
-Tests run: 216, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 242, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -547,9 +566,10 @@ This runs the TypeScript check and the Vite production build. The current implem
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
 - Compose analysis parses each file independently. Environment analysis checks whether a relative `env_file` exists in the uploads; it does not resolve Compose overrides or runtime interpolation.
-- Dockerfile, Compose, static secret detection, and static environment configuration are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Dockerfile, Compose, static secret detection, environment configuration, and ignore-file analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
 - Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
 - Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics. It does not inspect external secret stores or apply production-specific Spring policy.
+- Ignore-file analysis does not read Git tracking state, global excludes, or host files. It supports case-sensitive matching and a documented subset of Git/Docker patterns and local build contexts. It does not infer which descendants of a directory copy are individually needed.
 - ZIP input, GitHub repository input, and project upload UI are not implemented.
 - AWS deployment is not completed, and the application is not publicly deployed.
 - The frontend currently relies on the Vite development proxy and requires the backend to be running locally.
@@ -570,7 +590,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, and Task 5 static environment analysis are implemented.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 static environment analysis, and Task 6 ignore-file analysis are implemented.
 
 ## GitHub Issues
 

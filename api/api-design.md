@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Docker Compose, static secret detection, and static environment configuration analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Docker Compose, static secret detection, environment configuration, and ignore-file analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, static secret detection, and static environment configuration analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, static secret detection, environment configuration, and ignore-file analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -332,7 +332,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Limit each file to 512,000 bytes and the complete request to 5,000,000 bytes.
 - Configure Spring multipart limits explicitly: `max-file-size=1MB`, `max-request-size=10MB`, and `file-size-threshold=0B`.
 - Decode files as UTF-8 text. Files that cannot be decoded, or that contain NUL bytes, are classified as `UNSUPPORTED` and are not analyzed.
-- Classify files as `DOCKERFILE`, `COMPOSE`, `PACKAGE_MANIFEST`, `CI_CONFIG`, `CONFIG`, `SOURCE`, `OTHER`, or `UNSUPPORTED`.
+- Classify files as `DOCKERFILE`, `COMPOSE`, `PACKAGE_MANIFEST`, `CI_CONFIG`, `CONFIG`, `IGNORE_CONFIG`, `SOURCE`, `OTHER`, or `UNSUPPORTED`. Text `.gitignore`, `.dockerignore`, and Dockerfile-specific ignore uploads are classified as `IGNORE_CONFIG` before Dockerfile name checks.
 - Run implemented analyzers through the shared `ProjectAnalyzer` pipeline and isolate analyzer failures as `ERROR` findings.
 - Add explicit `NOT_CHECKED` findings for all unimplemented analysis categories.
 - Report missing Dockerfile or Compose input as `NOT_CHECKED` instead of `PASS` or `NOT_APPLICABLE`.
@@ -398,6 +398,23 @@ Recognized syntax includes dotenv comments, `export`, quotes and empty values; C
 
 The module reports missing inputs, rejected YAML, truncation, and analyzer errors as `ENVIRONMENT.NOT_CHECKED`, `ENVIRONMENT.PARSE_ERROR`, `ENVIRONMENT.LIMIT`, and `ENVIRONMENT.ERROR`. Parsing is limited to 512,000 characters, 10,000 lines and 2,000 characters per line per file, YAML depth 20 and 16 aliases, and 4,096 retained scan entries per file (20,000 across the project). Findings are limited to 40 per file and 200 across the module, including limit notices. The response does not include raw values, defaults, error messages embedded in expressions, parser exception text, or raw `env_file` targets.
 
+**Static Ignore File Rules (`IGNORE`):**
+
+| Rule ID | Check | Status logic |
+|---|---|---|
+| `IGNORE-001` | Git ignore policy | Parsed root and nested `.gitignore` policies pass the availability and syntax check. A missing root policy or unusable uploaded policy is `NOT_CHECKED`. |
+| `IGNORE-002` | Docker ignore policy | Select the uploaded `<Dockerfile>.dockerignore` before the context-root `.dockerignore`; a usable selection passes. A missing policy, unusable selection, or unresolved context is `NOT_CHECKED`. |
+| `IGNORE-003` | Sensitive path protection | Warn when representative sensitive paths remain included. An uploaded sensitive candidate included in an analyzed Docker context fails. Example, sample, and template suffixes are not treated as sensitive by filename alone. |
+| `IGNORE-004` | Dependencies and build output | Warn when evaluated dependency or output paths remain included. Applicable paths come from uploaded artifacts and manifest-specific probes. |
+| `IGNORE-005` | Local and repository clutter | Warn when evaluated logs, PID files, temporary/editor files, or Docker `.git` content remain included. |
+| `IGNORE-006` | Required inputs | Warn when evaluated manifests, source paths, or supported literal Docker `COPY`/`ADD` inputs are excluded. Unknown or missing input evidence stays `NOT_CHECKED`. |
+
+Policies are evaluated case-sensitively. Supported syntax includes blank lines, comments, escapes, `*`, `?`, bracket sets/ranges, segment `**`, and ordered `!` negation. Git basename patterns apply throughout their directory scope, slash patterns are anchored, directory-only rules affect descendants, and excluded parents are pruned before child policies are considered. Docker patterns are rooted in the build context and are checked against the path and its parents; leading and trailing slashes are cleaned. Named POSIX classes, embedded Docker `**` forms, and malformed patterns are reported as unsupported; the analyzer does not use a partial policy.
+
+Compose build paths must be literal, local, relative, and resolvable against normalized uploaded paths, including a supplied Dockerfile. An unambiguous conventional root `Dockerfile` may use the documented root-context assumption when there are no Compose build hints. Compose overrides are not merged. `DOCKER-006` remains a presence check; it does not evaluate the selected policy.
+
+Each policy is limited to 100,000 characters, 3,000 lines, 512 characters per line, and 1,000 patterns. Project budgets cap retained patterns at 4,000, Compose build descriptors at 64, matching work at 4,000,000 units, and findings at 240. `IGNORE.NOT_CHECKED`, `IGNORE.PARSE_ERROR`, and `IGNORE.LIMIT` make incomplete coverage explicit. Unreadable files remain `UNSUPPORTED`; malformed or over-limit ignore files report `PARSE_ERROR` in the inventory. Findings expose normalized uploaded filenames as existing metadata, line numbers when available, and category-only evidence. They do not include policy text, matched values, raw Compose paths, or exception details.
+
 **Task 3.1 Traceability:**
 
 | Requirement | Implementation method | Primary test | Demonstration fixture | Remaining limitation |
@@ -447,7 +464,7 @@ The module reports missing inputs, rejected YAML, truncation, and analyzer error
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE"],
   "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
@@ -504,9 +521,10 @@ The module reports missing inputs, rejected YAML, truncation, and analyzer error
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Only Dockerfile, Docker Compose, static secret text, and static environment configuration rules are currently implemented in the shared project pipeline.",
+    "Dockerfile, Docker Compose, static secret text, static environment configuration, and ignore-file rules are implemented in the shared project pipeline.",
     "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
     "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
+    "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
     "ZIP input and GitHub repository input are not implemented.",
     "Uploaded files are not executed, built, or sent to external services."
   ]
@@ -520,7 +538,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment analyzer never reads host environment variables or follows paths onto the host filesystem. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment and ignore analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -619,7 +637,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, and static secret-detection analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, check registry state, parse `.dockerignore` rules, or perform a complete security audit. Compose analysis parses each file independently, does not merge override files, and does not resolve variables, `env_file` contents, registry state, or host paths. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, and ignore-file analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
 
@@ -648,6 +666,7 @@ The frontend displays the complete website-check response and provides a separat
 - Restricted SnakeYAML parsing with safe tags, duplicate-key rejection, alias limits, nesting-depth limits, and document-size limits
 - Ten production-readiness Compose rules: structure, image version policy, privileged containers, container user, Docker socket access, host network isolation, published ports, healthcheck configuration, restart policy, and risky volume mounts, with supporting parser, image/build, and narrow environment-secret findings
 - Eight static secret-detection rules: password/secret assignments, AWS credentials, API keys/tokens, GitHub tokens, PEM private keys, URL credentials, environment fallbacks, and Dockerfile literal assignments
+- Eight static environment configuration rules and six bounded Git/Docker ignore rules
 - Secret-safe evidence that never includes instruction arguments, environment values, or detected credential values
 
 The website-check, Dockerfile-analysis, and project-analysis endpoints are implemented in the backend and covered by automated backend tests.
@@ -656,7 +675,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for dependencies, ignore files, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
+- Analyzers for dependencies, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

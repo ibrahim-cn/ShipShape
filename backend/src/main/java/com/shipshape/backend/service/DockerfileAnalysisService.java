@@ -33,6 +33,7 @@ public class DockerfileAnalysisService {
     private static final Pattern DANGEROUS_PERMISSION = Pattern.compile(
             "(?:^|\\s)(?:chmod\\s+(?:-\\w+\\s+)*(?:0?777|a\\+rwx)|--chmod\\s*=\\s*(?:0?777|a\\+rwx))",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern PORTABLE_COPY_SOURCE = Pattern.compile("[A-Za-z0-9._/-]+");
 
     public DockerfileAnalysisResponse analyze(String content) {
         return analyze(null, content, false);
@@ -64,6 +65,92 @@ public class DockerfileAnalysisService {
         }
 
         return new DockerfileAnalysisResponse(FindingStatus.aggregate(findings), findings);
+    }
+
+    /** Literal project inputs only. Never evaluates build arguments or cross-stage/remote sources. */
+    CopyInputs readCopyInputs(String content) {
+        if (content == null || content.isBlank() || content.length() > MAX_CONTENT_LENGTH) {
+            return new CopyInputs(List.of(), true);
+        }
+        List<String> sources = new ArrayList<>();
+        boolean incomplete = false;
+        for (Instruction instruction : parseInstructions(content)) {
+            if (!"COPY".equals(instruction.keyword()) && !"ADD".equals(instruction.keyword())) {
+                continue;
+            }
+            String args = instruction.arguments();
+            if (args.length() > 4_096) {
+                incomplete = true;
+                continue;
+            }
+            boolean otherStage = false;
+            boolean unsupportedFlag = false;
+            for (int flags = 0; args.startsWith("--"); flags++) {
+                if (flags == 8) {
+                    unsupportedFlag = true;
+                    break;
+                }
+                int end = 0;
+                while (end < args.length() && !Character.isWhitespace(args.charAt(end))) {
+                    end++;
+                }
+                String flag = args.substring(0, end);
+                if (flag.startsWith("--from=") && flag.length() > "--from=".length()) {
+                    otherStage = true;
+                } else if (!(flag.startsWith("--chown=") || flag.startsWith("--chmod=") || "--link".equals(flag))) {
+                    unsupportedFlag = true;
+                }
+                args = args.substring(end).stripLeading();
+            }
+            if (otherStage) {
+                continue;
+            }
+            if (unsupportedFlag) {
+                incomplete = true;
+                continue;
+            }
+            boolean json = args.startsWith("[") && args.endsWith("]");
+            String[] operands = json ? args.substring(1, args.length() - 1).split(",", -1) : args.split("\\s+");
+            if (operands.length < 2 || operands.length > 65) {
+                incomplete = true;
+                continue;
+            }
+            // Do not infer a local source from malformed JSON or shell-quoted/escaped arguments.
+            List<String> literalInputs = new ArrayList<>();
+            boolean valid = true;
+            for (int index = 0; index < operands.length; index++) {
+                String operand = operands[index].strip();
+                if (json && operand.length() >= 2 && operand.startsWith("\"") && operand.endsWith("\"")) {
+                    operand = operand.substring(1, operand.length() - 1);
+                } else if (json) {
+                    operand = "";
+                }
+                if (operand.isEmpty() || operand.indexOf('"') >= 0 || operand.indexOf('\'') >= 0 || operand.indexOf('\\') >= 0) {
+                    valid = false;
+                    break;
+                }
+                if (index == operands.length - 1) {
+                    break; // destination
+                }
+                if (!PORTABLE_COPY_SOURCE.matcher(operand).matches()) {
+                    incomplete = true;
+                } else if (!".".equals(operand) && !"./".equals(operand) && !"/".equals(operand)) {
+                    literalInputs.add(operand);
+                }
+            }
+            if (!valid) {
+                incomplete = true;
+            } else {
+                if (sources.size() + literalInputs.size() > 64) {
+                    return new CopyInputs(List.copyOf(sources), true);
+                }
+                sources.addAll(literalInputs);
+            }
+        }
+        return new CopyInputs(List.copyOf(sources), incomplete);
+    }
+
+    record CopyInputs(List<String> sources, boolean incomplete) {
     }
 
     private void validateContent(String content) {
@@ -452,7 +539,7 @@ public class DockerfileAnalysisService {
             return finding(
                     "DOCKER-006", "COPY and ADD Usage", FindingStatus.PASS, FindingSeverity.INFO,
                     "A broad build-context copy was found and a .dockerignore file was supplied.",
-                    "Review .dockerignore rules as part of a future dedicated exclusion check.",
+                    "Review the IGNORE module results for effective build-context exclusions.",
                     filePath, broadCopy, null,
                     "The presence of .dockerignore was detected, but its rules were not evaluated."
             );

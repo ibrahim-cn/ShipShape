@@ -6,6 +6,7 @@ public enum ProjectFileType {
     PACKAGE_MANIFEST,
     CI_CONFIG,
     CONFIG,
+    IGNORE_CONFIG,
     SOURCE,
     OTHER,
     UNSUPPORTED

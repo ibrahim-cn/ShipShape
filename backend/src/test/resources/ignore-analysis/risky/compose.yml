@@ -1,0 +1,10 @@
+services:
+  app:
+    image: example/ignore-demo:1.0
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    user: "1001:1001"
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, --version]

@@ -103,6 +103,9 @@ public class ProjectInputService {
                 ? normalized.substring(normalized.lastIndexOf('/') + 1)
                 : normalized;
 
+        if (IgnoreFileAnalysisService.isIgnorePath(path)) {
+            return ProjectFileType.IGNORE_CONFIG;
+        }
         if ("dockerfile".equals(fileName) || fileName.startsWith("dockerfile.")
                 || fileName.endsWith(".dockerfile")) {
             return ProjectFileType.DOCKERFILE;
