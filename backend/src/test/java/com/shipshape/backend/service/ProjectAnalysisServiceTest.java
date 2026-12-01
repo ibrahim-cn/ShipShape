@@ -23,7 +23,8 @@ class ProjectAnalysisServiceTest {
             new ProjectInputService(),
             List.of(
                     new DockerfileProjectAnalyzer(new DockerfileAnalysisService()),
-                    new ComposeProjectAnalyzer(new ComposeAnalysisService())
+                    new ComposeProjectAnalyzer(new ComposeAnalysisService()),
+                    new EnvironmentProjectAnalyzer(new EnvironmentConfigurationService())
             )
     );
 
@@ -84,6 +85,24 @@ class ProjectAnalysisServiceTest {
         assertEquals(FileAnalysisStatus.ANALYZED, response.inventory().get(0).analysisStatus());
         assertEquals(FileAnalysisStatus.ANALYZED, response.inventory().get(1).analysisStatus());
         assertTrue(response.implementedModules().containsAll(List.of("DOCKERFILE", "COMPOSE")));
+    }
+
+    @Test
+    void environmentAnalyzerRunsInSharedPipeline() {
+        ProjectAnalysisResponse response = service.analyzeFiles(List.of(
+                textFile(".env", "APP_NAME=shipshape\n"),
+                textFile(".env.example", "APP_NAME=\n")
+        ), "demo");
+
+        assertTrue(response.implementedModules().contains("ENVIRONMENT"));
+        assertFalse(response.findings().stream().anyMatch(finding ->
+                "COVERAGE.NOT_CHECKED".equals(finding.getRuleId())
+                        && "ENVIRONMENT".equals(finding.getCategory())
+        ));
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "ENV-001".equals(finding.getRuleId()) && "PASS".equals(finding.getStatus())
+        ));
+        assertEquals(FileAnalysisStatus.ANALYZED, response.inventory().get(0).analysisStatus());
     }
 
     @Test

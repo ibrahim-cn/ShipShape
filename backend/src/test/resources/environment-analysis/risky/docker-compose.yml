@@ -1,0 +1,19 @@
+services:
+  api:
+    image: example/api:1.0
+    env_file:
+      - path: ./config/missing-required.env
+        required: true
+      - path: ./config/missing-optional.env
+        required: false
+      - ${DYNAMIC_ENV_FILE}
+    environment:
+      REQUIRED_HOST: ${REQUIRED_HOST:?SyntheticRequiredMessage!23}
+      API_TOKEN: ${API_TOKEN:-SyntheticComposeDefault!23}
+      SERVICE_SECRET: ${SERVICE_SECRET}
+      EMPTY_REQUIRED: ""
+  worker:
+    image: example/worker:1.0
+    environment:
+      REQUIRED_HOST: declared-in-worker
+      WORKER_SECRET: ${WORKER_SECRET}

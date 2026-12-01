@@ -1,0 +1,17 @@
+services:
+  api:
+    image: example/api:1.0
+    env_file:
+      - path: ./config/app.env
+        required: true
+      - path: ./config/optional.env
+        required: false
+    environment:
+      REQUIRED_HOST: ${REQUIRED_HOST}
+      API_TOKEN: ${API_TOKEN:-}
+      SERVICE_SECRET: ${SERVICE_SECRET}
+  worker:
+    image: example/worker:1.0
+    environment:
+      REQUIRED_HOST: ${REQUIRED_HOST}
+      WORKER_SECRET: ${WORKER_SECRET}

@@ -1,0 +1,6 @@
+spring:
+  config:
+    activate:
+      on-profile: production
+app:
+  dsn: ${PROFILE_SECRET}

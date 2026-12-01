@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
+ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection and environment configuration analysis. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
 
 The current implementation reports results with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` statuses. Rule-specific severities are `INFO`, `LOW`, `MEDIUM`, and `HIGH`. Explanations, recommendations, evidence, limitations, and explicit coverage metadata are returned where applicable.
 
@@ -49,7 +49,7 @@ Binary files, files containing NUL bytes, and invalid UTF-8 content are classifi
 
 ### 2.6 Shared Project Analysis Pipeline
 
-The shared pipeline builds a request-scoped `ProjectContext`, runs every registered `ProjectAnalyzer`, isolates analyzer failures as `ERROR` findings, and adds explicit `NOT_CHECKED` findings for declared modules that are not implemented. Analyzers also declare which uploaded files they analyzed, allowing inventory entries to distinguish `ANALYZED`, `PARSE_ERROR`, `UNSUPPORTED`, and `NOT_ANALYZED` states.
+The shared pipeline builds a request-scoped `ProjectContext`, runs every registered `ProjectAnalyzer`, isolates analyzer failures as `ERROR` findings, and adds explicit `NOT_CHECKED` findings for declared modules that are not implemented. Analyzers also declare which uploaded files they analyzed, allowing inventory entries to distinguish `ANALYZED`, `PARSE_ERROR`, `UNSUPPORTED`, and `NOT_ANALYZED` states. A parse failure takes precedence in the shared inventory; a successful scan in one module is not masked when another module does not handle that file type.
 
 The response includes per-module summaries, a `coverageComplete` flag, `implementedModules`, `incompleteModules`, a `notCheckedModules` list, the file inventory, limitations, and standardized findings. An overall `PASS` is impossible when any module contains an `ERROR` or `NOT_CHECKED` finding.
 
@@ -95,7 +95,15 @@ The eight primary rules cover password/secret assignments, AWS credentials, API 
 
 No detected or partially exposed credential value is returned. Rule evidence is category-only, such as `password-or-secret (value withheld)`. Processing is limited to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file; limits preserve earlier findings and produce `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage. Dockerfile literal-secret remediation recommends BuildKit secret mounts. The detector never authenticates with detected values, contacts credential providers, validates secrets, or claims that a passing scan proves production readiness.
 
-### 2.10 Result Formatter
+### 2.10 Static Environment Configuration Analyzer
+
+Spring registers `EnvironmentProjectAnalyzer` as the fourth `ProjectAnalyzer`. `EnvironmentConfigurationService` extracts declaration names, empty-value flags, scoped references, and `env_file` metadata from `ProjectContext`. The analyzer emits only standardized `Finding` objects and file results through the existing multipart endpoint. It does not pass the parser's internal records into the API response.
+
+Dotenv parsing detects malformed assignments, unusual names, and duplicates; adjacent example pairs are compared by name. Directory ancestry and exact simple profile hints constrain declaration lookup. Compose service `environment` values are container outputs and do not satisfy interpolation lookups. `env_file` references are normalized relative to the Compose file and checked against uploaded UTF-8 text paths only. A path match does not establish runtime contents, load order, or interpolation scope. Spring YAML is traversed as data, with simple profile activation evaluated per document as a static matching hint.
+
+The module caps input characters, lines, line length, YAML depth and aliases, retained declaration/reference records, and finding counts. Missing input, bounded scans, unsafe YAML and unclassifiable expressions are visible through `NOT_CHECKED`, `incompleteModules`, and relevant inventory entries. Explanations and masked evidence are generated from fixed text; they contain no raw values, fallbacks, explicit error text, source lines, or unresolved `env_file` paths.
+
+### 2.11 Result Formatter
 
 This component combines findings into a consistent result structure.
 
@@ -108,7 +116,7 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, and static secret detection analyzers through the shared pipeline.
+6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, static secret detection, and static environment configuration analyzers through the shared pipeline.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 
@@ -120,14 +128,14 @@ The URL Safety Validator blocks requests to localhost, private IP addresses, and
 
 Multipart input is limited by file count, per-file size, total size, path length, and project name length. Paths are normalized and checked for absolute paths, drive letters, traversal segments, empty segments, and control characters.
 
-Dockerfile analysis is limited to static text inspection. Compose analysis uses restricted data-only YAML parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Uploaded content is never executed, built, persisted by application code, or sent to external services.
+Dockerfile analysis is limited to static text inspection. Compose and Spring YAML analysis use restricted data-only parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment analysis uses only the uploaded project; it reads no host environment variables or host files. Uploaded content is never executed, built, persisted by application code, or sent to external services.
 
 ## 5. Scope and Limitations
 
-ShipShape focuses on basic website readiness checks, rule-based Dockerfile and Docker Compose analysis, bounded static secret detection, and a shared backend pipeline for future analyzers. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, `.dockerignore` rule evaluation, Compose override merging, runtime variable resolution, credential validation, or a complete security audit. Its results do not guarantee complete website, image, application, or infrastructure security.
+ShipShape focuses on basic website readiness checks, rule-based Dockerfile and Docker Compose analysis, bounded static secret detection and environment analysis, and a shared backend pipeline for future analyzers. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, `.dockerignore` rule evaluation, Compose override merging, runtime variable resolution, credential validation, or a complete security audit. Static environment analysis does not model all shell, Docker build-stage, or Spring runtime semantics. Its results do not guarantee complete website, image, application, or infrastructure security.
 
-Dockerfile, Compose, and static secret detection rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
+Dockerfile, Compose, static secret detection, and static environment configuration rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the three project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.
+The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the four project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.

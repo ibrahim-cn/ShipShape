@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs the implemented Dockerfile, Docker Compose, and static secret-detection analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Docker Compose, static secret detection, and static environment configuration analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, and static secret detection analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Docker Compose, static secret detection, and static environment configuration analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -341,6 +341,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Analyze Dockerfile files as text and never execute uploaded files, Docker instructions, shell commands, or build tools.
 - Parse Compose files as YAML data with a restricted SnakeYAML configuration; never invoke Docker Compose, container runtimes, network lookups, or host file resolution.
 - Scan supported text files with bounded line-based static secret rules; do not authenticate with, validate, transmit, or persist detected credential values.
+- Classify `.env`, `.env.*`, and `*.env` text files as `CONFIG`. Check relative Compose `env_file` targets using only the uploaded filenames; preserve the relative path in each multipart `filename` parameter.
 - Parse quoted keys, multiple assignments on one line, JSON-style objects, and legacy Dockerfile `ENV KEY VALUE` syntax; Dockerfile `ENV`, `ARG`, and `RUN` instructions are case-insensitive.
 - Treat comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values as non-literal or unresolved values; literal dollar-sign and misleading `test`/`your` prefixes remain literal credentials.
 - Keep Compose environment assignment findings in `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`; only covered assignments are deduplicated, while raw token, key, private-key, URL-credential, and fallback patterns are still reported by the secret detector.
@@ -379,6 +380,23 @@ Supporting findings are reported separately as `COMPOSE.SUPPORT.FILE_NAME`, `COM
 Supporting `SECRETS` module findings are `SECRET.NOT_CHECKED`, `SECRET.REFERENCE_NOT_RESOLVED`, `SECRET.SCAN`, `SECRET.LIMIT`, and `SECRET.ERROR`. Supported inputs are `.env` variants, `application.properties`, YAML and JSON configuration, Dockerfile variants, Compose files, GitHub Actions workflows, and common Java, JavaScript, TypeScript, Python, and shell sources. Comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values are not reported as literal secrets; sensitive references produce `SECRET.REFERENCE_NOT_RESOLVED` as `NOT_CHECKED`. Literal dollar-sign passwords, misleading `test`/`your` prefixes, and multiple literal assignments on one line are reported.
 
 Credential values are never returned. Rule findings use category-only evidence such as `password-or-secret (value withheld)`, and explanations, limitations, errors, metadata, and other analyzer findings contain no raw or partially exposed values. Processing is bounded to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file; reaching a limit preserves earlier findings and produces `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage. Dockerfile literal-secret findings recommend BuildKit secret mounts. Static pattern detection does not prove that a credential is valid or active, does not resolve references, and does not imply production readiness.
+
+**Static Environment Configuration Rules (`ENVIRONMENT`):**
+
+| Rule ID | Check | Status logic |
+|---|---|---|
+| `ENV-001` | Dotenv structure | Supported assignment syntax passes; malformed lines or quoting warn; missing or empty dotenv input is `NOT_CHECKED`. |
+| `ENV-002` | Undeclared reference | A supported reference without a default and without a matching uploaded declaration warns. Matching recognized references pass; no complete reference input is `NOT_CHECKED`. |
+| `ENV-003` | Empty required variable | A matching empty declaration fails for `${VAR:?message}`. `${VAR?message}` can be satisfied by a set but empty variable. No matching empty declaration passes when declaration input is available. |
+| `ENV-004` | Example consistency | Compare keys in an adjacent pair, such as `.env.example`/`.env` or `.env.prod.example`/`.env.prod`. Matching keys pass; drift warns; missing usable pairs are `NOT_CHECKED`. |
+| `ENV-005` | Compose `env_file` | Uploaded text targets and absent optional targets pass; absent required targets fail; dynamic, unsafe, malformed, or binary targets are `NOT_CHECKED`. |
+| `ENV-006` | Duplicate declaration | Repeated names in one dotenv file warn; declarations across separate files are not duplicates for this rule. |
+| `ENV-007` | Expression classification | Explicitly required and unmatched plain references warn; supported defaults are recognized without returning their values; unresolved expressions are `NOT_CHECKED`. |
+| `ENV-008` | Dotenv names | Names must match `[A-Za-z_][A-Za-z0-9_]*`; invalid names warn. |
+
+Recognized syntax includes dotenv comments, `export`, quotes and empty values; Compose environment maps/lists and string/list/`{path, required}` `env_file` forms; common Dockerfile `ENV`/`ARG` declarations; and `System.getenv("VAR")`, `process.env.VAR`/`process.env["VAR"]`, `os.environ["VAR"]`, and `os.getenv("VAR")` as source patterns only. Expression forms include `${VAR}`, `${VAR:-default}`, `${VAR-default}`, `${VAR:?message}`, `${VAR?message}`, and Spring `${VAR:default}`. Simple Spring profile selectors and profile-specific filenames are read as static hints. Matching does not borrow declarations from a sibling directory, different profile, or Compose container values. Examples provide documentation only.
+
+The module reports missing inputs, rejected YAML, truncation, and analyzer errors as `ENVIRONMENT.NOT_CHECKED`, `ENVIRONMENT.PARSE_ERROR`, `ENVIRONMENT.LIMIT`, and `ENVIRONMENT.ERROR`. Parsing is limited to 512,000 characters, 10,000 lines and 2,000 characters per line per file, YAML depth 20 and 16 aliases, and 4,096 retained scan entries per file (20,000 across the project). Findings are limited to 40 per file and 200 across the module, including limit notices. The response does not include raw values, defaults, error messages embedded in expressions, parser exception text, or raw `env_file` targets.
 
 **Task 3.1 Traceability:**
 
@@ -429,7 +447,7 @@ Credential values are never returned. Rule findings use category-only evidence s
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT"],
   "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
@@ -486,8 +504,9 @@ Credential values are never returned. Rule findings use category-only evidence s
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Only Dockerfile, Docker Compose, and static secret text rules are currently implemented in the shared project pipeline.",
+    "Only Dockerfile, Docker Compose, static secret text, and static environment configuration rules are currently implemented in the shared project pipeline.",
     "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
+    "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
     "ZIP input and GitHub repository input are not implemented.",
     "Uploaded files are not executed, built, or sent to external services."
   ]
@@ -501,7 +520,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Docker Compose or other container runtimes, or send them to external services. Compose YAML is parsed as data only with restricted tags and parser limits. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment analyzer never reads host environment variables or follows paths onto the host filesystem. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -637,7 +656,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for dependencies, environment configuration beyond narrow secret rules, ignore files, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
+- Analyzers for dependencies, ignore files, production Spring configuration, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

@@ -1,0 +1,33 @@
+Task 5 live API verification (Java 17; loopback port 8080)
+GET /api/health: HTTP 200
+POST /api/projects/analyze/files: HTTP 200 for both fixtures and all probes
+Implemented modules on every request: DOCKERFILE, COMPOSE, SECRETS, ENVIRONMENT
+
+Fixture    Files  Overall  ENVIRONMENT  SECRETS      Total findings  ENV findings
+Risky      7      FAIL     FAIL         FAIL         77              28
+Corrected  9      WARNING  WARNING      NOT_CHECKED  62              19
+
+Rule     Risky                          Corrected
+ENV-001  PASS 1, WARNING 1              PASS 4
+ENV-002  WARNING 10                     WARNING 1
+ENV-003  FAIL 1                         PASS 1
+ENV-004  WARNING 6                      PASS 1
+ENV-005  FAIL 1, NOT_CHECKED 1, PASS 1   PASS 2
+ENV-006  PASS 1, WARNING 1              PASS 4
+ENV-007  PASS 1, WARNING 1              PASS 1, WARNING 1
+ENV-008  PASS 1, WARNING 1              PASS 4
+
+Risky coverage: ENVIRONMENT in incompleteModules because a dynamic env_file could not be checked.
+Corrected coverage: ENVIRONMENT registered; no environment FAIL or NOT_CHECKED finding in this fixture.
+One variable still needs deployment verification. config/app.env was ANALYZED.
+Corrected SECRETS had no literal SECRET-0* finding. Overall coverageComplete=false for both fixtures.
+
+Additional live probes:
+- Unsupported text: ENVIRONMENT.NOT_CHECKED and module NOT_CHECKED.
+- Overlong dotenv line: ENVIRONMENT.LIMIT, module NOT_CHECKED, file PARSE_ERROR.
+- Variable present only in backend process environment: ENV-002 WARNING; neither value nor runtime lookup used.
+- Unsafe env_file targets: absolute and escaping paths NOT_CHECKED; an existing but unuploaded target FAIL; no PASS.
+- Malformed Spring YAML: ENVIRONMENT.PARSE_ERROR, module NOT_CHECKED, file PARSE_ERROR; parser text withheld.
+
+Full response redaction: no tested synthetic credential, environment value, fallback, custom error message, raw source text, or unresolved path marker was returned.
+Backend stopped and port 8080 no longer listening.

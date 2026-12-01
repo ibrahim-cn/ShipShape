@@ -121,7 +121,7 @@ public class ProjectInputService {
                 || fileName.startsWith("azure-pipelines")) {
             return ProjectFileType.CI_CONFIG;
         }
-        if (fileName.startsWith("application.") || fileName.equals(".env.example")
+        if (fileName.startsWith("application.") || isDotenvFileName(fileName)
                 || fileName.endsWith(".properties") || fileName.endsWith(".yaml")
                 || fileName.endsWith(".yml")) {
             return ProjectFileType.CONFIG;
@@ -133,6 +133,10 @@ public class ProjectInputService {
             return ProjectFileType.SOURCE;
         }
         return ProjectFileType.OTHER;
+    }
+
+    private boolean isDotenvFileName(String fileName) {
+        return fileName.endsWith(".env") || fileName.startsWith(".env.");
     }
 
     private String normalizeProjectName(String projectName) {

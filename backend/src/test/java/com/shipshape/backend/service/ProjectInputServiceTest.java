@@ -44,6 +44,19 @@ class ProjectInputServiceTest {
     }
 
     @Test
+    void classifiesDotenvVariantsAsConfiguration() {
+        ProjectContext context = service.buildContext(List.of(
+                file(".env", "APP_NAME=shipshape\n"),
+                file("config/.env.production", "APP_NAME=shipshape\n"),
+                file(".env.example", "APP_NAME=\n")
+        ), "demo");
+
+        assertEquals(ProjectFileType.CONFIG, context.files().get(0).type());
+        assertEquals(ProjectFileType.CONFIG, context.files().get(1).type());
+        assertEquals(ProjectFileType.CONFIG, context.files().get(2).type());
+    }
+
+    @Test
     void rejectsNoFiles() {
         assertThrows(BadRequestException.class, () -> service.buildContext(List.of(), "demo"));
     }

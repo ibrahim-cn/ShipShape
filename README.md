@@ -16,14 +16,14 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret detection**
+**Local prototype with website readiness, Dockerfile and Compose analysis, static secret detection, and static environment configuration analysis**
 
 ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, and static secret detection analyzers through a shared pipeline.
+The backend-only project endpoint runs Dockerfile, Compose, static secret detection, and static environment configuration analyzers through a shared pipeline.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
@@ -31,7 +31,7 @@ The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `N
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **180 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17.
+- The backend test suite completed with **216 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, up from 180 before Task 5.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
@@ -161,6 +161,23 @@ No detected or partially exposed credential value is returned in `maskedEvidence
 
 Processing is bounded to 512,000 characters per file, 10,000 lines, 2,000 characters per line, and 40 findings per file. Reaching a limit keeps earlier findings and produces `SECRET.LIMIT` as `NOT_CHECKED` with incomplete coverage rather than claiming a complete scan. Dockerfile literal-secret remediation recommends BuildKit secret mounts. Static detection does not prove that a credential is valid or active, does not resolve references, and does not imply production readiness. Comparable fixtures are in `backend/src/test/resources/secret-detection/risky/`, `backend/src/test/resources/secret-detection/corrected/`, and `backend/src/test/resources/secret-detection/regression/`.
 
+### Static Environment Configuration Analysis
+
+The multipart endpoint runs the `ENVIRONMENT` module on `.env` and `.env.*` variants, named `*.env` files, Compose service `environment` and `env_file` entries, Dockerfile `ENV`/`ARG` and simple references, Spring `application*.properties` and `application*.yml`/`.yaml`, and common Java, JavaScript, TypeScript, and Python environment lookups.
+
+| Rule | Check |
+|---|---|
+| `ENV-001` | Malformed dotenv assignments or quoting. |
+| `ENV-002` | Environment references without a default or a matching uploaded declaration. |
+| `ENV-003` | Empty declarations for references requiring a non-empty value. |
+| `ENV-004` | Drift between a dotenv file and its adjacent `.example` counterpart. |
+| `ENV-005` | Missing required Compose `env_file` uploads; optional, dynamic, and unreadable targets are distinguished. |
+| `ENV-006` | Duplicate declarations within one dotenv file. |
+| `ENV-007` | Plain, explicitly required, defaulted, and unresolved expressions. |
+| `ENV-008` | Invalid dotenv variable names. |
+
+Lookups use uploaded declarations with directory and simple profile scoping. Example files and Compose container assignments do not establish interpolation inputs. The module resolves `env_file` paths lexically against the upload inventory; it never reads host environment variables or host files, executes uploaded content, calls external services, or persists uploads. Findings use category-only evidence and withhold values, defaults, custom error text, and parser input. Unsupported input, parse failures, and limits leave coverage explicitly incomplete. See [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 5 verification](evidence/task-05/README.md).
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -171,7 +188,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for dependencies, environment configuration, ignore files, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for dependencies, ignore files, production Spring configuration, CI/CD, health/reliability, and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -369,7 +386,7 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT"],
   "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
@@ -492,6 +509,10 @@ Repeating the request from `secret-detection/corrected` should report `SECRET.RE
 
 Submitting the files in `secret-detection/regression/` through the same endpoint should exercise the corrected edge cases: quoted keys, multiple assignments on one line, literal dollar-sign passwords, misleading placeholder prefixes, legacy Dockerfile syntax, BuildKit remediation, mixed literal/reference URLs, Compose pattern preservation, and all eight `SECRET-001` through `SECRET-008` rules. The Task 4.1 live response contained no synthetic credential value.
 
+### Scenario 7: Environment Configuration Through the Project Endpoint
+
+Upload the synthetic [risky and corrected projects](backend/src/test/resources/environment-analysis/README.md) using the [Task 5 reproduction command](evidence/task-05/README.md#live-reproduction). Preserve nested multipart filenames, such as `config/app.env`. The live risky project returned `FAIL` for `ENVIRONMENT` (28 module findings); the corrected project returned `WARNING` (19 module findings) because one externally supplied variable still needs deployment verification. Both returned HTTP 200 and omitted fixture values, defaults, and custom error messages.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -506,7 +527,7 @@ mvn test
 The current verification run recorded:
 
 ```text
-Tests run: 180, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 216, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -525,9 +546,10 @@ This runs the TypeScript check and the Vite production build. The current implem
 
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
-- Compose analysis parses each file independently, does not merge overrides, and does not resolve variables, `env_file` contents, registry state, or host paths.
-- Dockerfile, Compose, and static secret detection are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Compose analysis parses each file independently. Environment analysis checks whether a relative `env_file` exists in the uploads; it does not resolve Compose overrides or runtime interpolation.
+- Dockerfile, Compose, static secret detection, and static environment configuration are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
 - Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
+- Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics. It does not inspect external secret stores or apply production-specific Spring policy.
 - ZIP input, GitHub repository input, and project upload UI are not implemented.
 - AWS deployment is not completed, and the application is not publicly deployed.
 - The frontend currently relies on the Vite development proxy and requires the backend to be running locally.
@@ -548,7 +570,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, and Task 4 static secret detection (including Task 4.1 corrections) are implemented.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, and Task 5 static environment analysis are implemented.
 
 ## GitHub Issues
 
