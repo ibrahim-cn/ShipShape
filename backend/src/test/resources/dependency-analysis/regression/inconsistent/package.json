@@ -1,0 +1,8 @@
+{
+  "name": "inconsistent-lock",
+  "version": "1.0.0",
+  "dependencies": {
+    "alpha": "^1.2.0",
+    "beta": "1.0.0"
+  }
+}

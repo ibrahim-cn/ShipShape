@@ -38,7 +38,7 @@ public class ProjectAnalysisService {
 
     private static final List<String> LIMITATIONS = List.of(
             "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-            "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, and Spring Boot configuration rules are implemented in the shared project pipeline.",
+            "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, Spring Boot configuration, and dependency manifest rules are implemented in the shared project pipeline.",
             "A passing static secret scan does not prove that credentials are valid, active, or that the project is production-ready.",
             "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
             "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",

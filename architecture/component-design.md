@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection, environment configuration, ignore files, and Spring Boot production configuration. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
+ShipShape is a Pre-Deployment Readiness Checker that evaluates a website URL and analyzes Dockerfile, Docker Compose, and supported project text with predefined static rules, including secret detection, environment configuration, ignore files, Spring Boot production configuration, and dependency manifests. The system consists of a React and TypeScript frontend and a Java Spring Boot backend.
 
 The current implementation reports results with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` statuses. Rule-specific severities are `INFO`, `LOW`, `MEDIUM`, and `HIGH`. Explanations, recommendations, evidence, limitations, and explicit coverage metadata are returned where applicable.
 
@@ -18,7 +18,7 @@ The frontend provides the user interface for submitting a website URL, pasting D
 
 **Technology:** Java and Spring Boot
 
-The backend receives requests from the frontend and coordinates the analysis process. It routes website-check requests to the URL Safety Validator and Website Readiness Checker, standalone Dockerfile requests to the Dockerfile Rule Analyzer, and multipart project requests to the shared project analysis pipeline.
+The backend receives requests from the frontend and coordinates the analysis process. It routes website-check requests to the URL Safety Validator and Website Readiness Checker, standalone Dockerfile requests to the Dockerfile Rule Analyzer, and multipart project requests to the shared project analysis pipeline, including the dependency manifest analyzer.
 
 It also handles validation errors, status aggregation, and response formatting.
 
@@ -119,7 +119,15 @@ Git walks each candidate's ancestors, applies the deepest applicable policy firs
 
 The analyzer does not use Spring's runtime configuration loaders or resolve placeholders or imports. Actuator, development-console, error, logging, schema, and cookie findings report fixed explanations and normalized file/line provenance. Values and parser errors are withheld. This module assesses Spring settings; environment references and credential patterns remain the responsibility of `ENVIRONMENT` and `SECRETS`.
 
-### 2.13 Result Formatter
+### 2.13 Static Dependency Manifest Analyzer
+
+`DependencyProjectAnalyzer` registers `DEPENDENCIES` as the seventh shared analyzer. It accepts uploaded `pom.xml`, `package.json`, and `package-lock.json` files, groups them by parent directory, and reports through the existing findings, file inventory, and coverage model. `DependencyManifestParser` uses a hardened SAX parser for Maven XML and constrained Jackson streaming for npm JSON; `DependencyAnalysisService` applies the eight static rules; `NpmVersionSpec` performs offline direct-range comparison.
+
+The eight checks cover manifest structure, npm lockfile availability, manifest/lockfile consistency, npm direct-version reproducibility, Maven `SNAPSHOT` versions, Maven dynamic selectors, Maven version availability, and duplicate or conflicting declarations. Maven property resolution is limited to same-POM values. Parent POMs, external BOMs, registries, artifacts, and installed dependency graphs are not resolved; possible external management is reported as `NOT_CHECKED`. npm lockfile versions 1, 2, and 3 are supported for direct comparison. Workspaces, overrides, bundled dependencies, linked or aliased lock entries, unsupported sources, and lockfile version 4 produce explicit coverage gaps instead of guessed results.
+
+The XML parser disables DOCTYPE, external entities, external DTDs, and external schemas. JSON input is bounded by document length, nesting depth, token count, and value length. Additional limits cover declarations, lock entries, project entries, and findings. Dependency names, versions, properties, registry URLs, parser text, and source lines are not serialized. Findings contain fixed explanations, normalized file/line provenance, and category-only evidence. Uploaded manifests are never executed, built, installed, or resolved with Maven, npm, Git, registries, or the network.
+
+### 2.14 Result Formatter
 
 This component combines findings into a consistent result structure.
 
@@ -132,7 +140,7 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through the shared pipeline.
+6. For multipart project analysis, the backend uses the Project Input Service and runs the Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through the shared pipeline.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 
@@ -144,14 +152,14 @@ The URL Safety Validator blocks requests to localhost, private IP addresses, and
 
 Multipart input is limited by file count, per-file size, total size, path length, and project name length. Paths are normalized and checked for absolute paths, drive letters, traversal segments, empty segments, and control characters.
 
-Dockerfile analysis is limited to static text inspection. Compose and Spring YAML analysis use restricted data-only parsing. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment, ignore, and Spring Boot configuration analysis use only uploaded input; they do not access host environment variables, Git settings, the host filesystem, or external configuration. Uploaded content is never executed, built, persisted by application code, or sent to external services.
+Dockerfile analysis is limited to static text inspection. Compose and Spring YAML analysis use restricted data-only parsing. Dependency XML disables DOCTYPE, external entities, and external DTD/schema access, and dependency JSON uses bounded stream constraints. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment, ignore, Spring Boot configuration, and dependency analysis use only uploaded input; they do not access host environment variables, Git settings, registries, build tools, the host filesystem, or external configuration. Uploaded content is never executed, built, persisted by application code, or sent to external services.
 
 ## 5. Scope and Limitations
 
-ShipShape focuses on basic website readiness checks and bounded static Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analysis. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, Compose override merging, runtime variable resolution, or credential validation. Ignore matching does not reproduce Git tracking state or a live Docker build. Spring Boot configuration analysis models a supported subset of production overlays and does not verify framework defaults, activation at runtime, or network access.
+ShipShape focuses on basic website readiness checks and bounded static Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analysis. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, Compose override merging, runtime variable resolution, or credential validation. Ignore matching does not reproduce Git tracking state or a live Docker build. Spring Boot configuration analysis models a supported subset of production overlays and does not verify framework defaults, activation at runtime, or network access. Dependency analysis compares uploaded direct declarations and supported lock metadata; it does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, npm workspaces, overrides, or bundled dependencies.
 
-Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
+Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest rules are implemented in the shared project pipeline. Other declared modules and missing applicable inputs are explicitly reported as `NOT_CHECKED`.
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the six project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.
+The website check, standalone Dockerfile check, multipart project endpoint, shared findings model and coverage reporting, and the seven project analyzers are implemented in the backend and covered by automated tests. ZIP input, GitHub repository input, the remaining analyzers, project upload UI, and AWS deployment remain planned.

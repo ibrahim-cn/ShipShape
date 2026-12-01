@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE project [
+  <!ENTITY synthetic_task08_xxe_marker_never_echo SYSTEM "file:///etc/hostname">
+]>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>malformed-dependencies</artifactId>
+  <version>&synthetic_task08_xxe_marker_never_echo;</version>
+</project>

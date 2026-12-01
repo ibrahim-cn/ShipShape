@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a common pipeline.
+The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a common pipeline.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -315,7 +315,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 
 **Content Type:** `multipart/form-data`
 
-**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a common pipeline.
+**Purpose:** Accepts individual project files, builds a shared project context, classifies the files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a common pipeline.
 
 **Request Parts and Fields:**
 
@@ -346,6 +346,8 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Treat comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values as non-literal or unresolved values; literal dollar-sign and misleading `test`/`your` prefixes remain literal credentials.
 - Keep Compose environment assignment findings in `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`; only covered assignments are deduplicated, while raw token, key, private-key, URL-credential, and fallback patterns are still reported by the secret detector.
 - Never include raw or partially exposed credential values in `maskedEvidence`, explanations, limitations, or error messages.
+- Parse uploaded `pom.xml`, `package.json`, and `package-lock.json` files with constrained XML/JSON readers; compare manifests only with supported lockfiles uploaded beside them.
+- Keep dependency names, versions, properties, registry URLs, and parser details out of findings and error messages.
 
 **Compose Static Analysis Rules:**
 
@@ -458,6 +460,40 @@ Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per
 | Safe and malformed volume findings | `allSafeVolumeMountsStillEmitPassFinding`, `malformedVolumeDeclarationsAreNotChecked` |
 | Environment fallback defaults | `hardcodedAndReferencedCredentialsAreDistinguished` |
 
+**Static Dependency Manifest Rules (`DEPENDENCIES`):**
+
+| Rule ID | Check | Status logic | Severity |
+|---|---|---|---|
+| `DEP-001` | Manifest or lockfile structure | Readable supported syntax and dependency structure passes. Malformed syntax or structure fails. Binary, unsupported, unreadable, or over-limit input is `NOT_CHECKED`. No supported manifest produces `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-002` | npm lockfile availability | A supported adjacent `package-lock.json` passes. A manifest with direct dependencies and no lockfile warns; a lock-only directory, empty manifest, or unreadable lockfile is `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-003` | npm manifest and lockfile consistency | Matching root identity, direct declarations, supported group membership, and locked versions pass. Root/group/spec drift or an unsatisfied concrete locked version fails. Missing or unusable lock data, workspaces, aliases, nonstandard sources, and unsupported version expressions are `NOT_CHECKED`. Version 1 peer resolution is not assumed. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-004` | npm direct version reproducibility | A consistent lockfile passes, including for supported floating ranges. An inconsistent lockfile or a floating declaration without a lockfile warns. Non-floating declarations without sufficient lock evidence are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-005` | Maven `SNAPSHOT` versions | A direct `SNAPSHOT` selector, including a value supplied by local dependency management, warns. Fixed selectors pass. Unresolved versions are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-006` | Maven dynamic versions | Wildcards, ranges, `LATEST`, `RELEASE`, and `.+` selectors warn. Fixed selectors pass. Unresolved versions are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-007` | Maven version availability | Explicit versions and versions resolved from local same-POM management pass. A missing version with no local or external management hint fails. A possible parent-POM or imported-BOM version, or an unresolved identity/property, is `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-008` | Duplicate dependency declarations | Distinct direct declarations pass. The same npm dependency repeated with an identical spec across supported groups warns; conflicting npm declarations fail. Repeated Maven coordinates warn when identical and fail when version, scope, or optional settings conflict. Unresolved identities or workspace modes are `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on warning or `NOT_CHECKED`, `INFO` otherwise |
+
+Supported Maven inputs are `pom.xml` files with model version `4.0.0`; Maven supports local same-POM property resolution for project coordinates and dependency fields, including explicit dependency management. Parent POMs, imported BOMs, registries, artifacts, installed package graphs, and runtime build settings are not resolved, so affected checks remain visible as `NOT_CHECKED` rather than guessed. Npm supports the `dependencies`, `devDependencies`, `optionalDependencies`, and `peerDependencies` groups and lockfile formats 1, 2, and 3. Workspaces, `overrides`, `bundledDependencies`, `bundleDependencies`, linked/aliased lock entries, and lockfile version 4 or unknown formats cannot establish complete results.
+
+Supported npm ranges are compared offline, including exact versions, comparisons, caret, tilde, hyphen, wildcard, `x`/`*`, `||`, prerelease, and build-metadata handling documented by the `NpmVersionSpec` tests. Tags, Git/file/URL sources, and unsupported expressions are `NOT_CHECKED`.
+
+Manifests are scoped by parent upload directory: a `pom.xml`, `package.json`, and `package-lock.json` are compared only when their uploaded parent directories match. Supporting findings use `DEPENDENCIES.NOT_CHECKED`, `DEPENDENCIES.PARSE_ERROR`, and `DEPENDENCIES.LIMIT` for unreadable, malformed, or bounded input. Malformed input also produces `DEP-001=FAIL`; a duplicate dependency-map key produces `DEP-008=FAIL`.
+
+XML parsing disables DOCTYPE declarations, external general and parameter entities, external DTDs, and external schemas. JSON parsing uses document-length, nesting-depth, token-count, name-length, string-length, and number-length constraints. Limits include 512,000 characters per manifest, 32 nesting levels, 40,000 JSON tokens, 12,000 XML elements, 512 declarations per manifest, 2,000 lock entries, and 6,000 retained project entries. Dependency names, declared versions, property values, registry URLs, and raw parser messages are never returned. Findings use normalized file paths, available line numbers, fixed explanations, and `dependency-metadata (values withheld)` evidence.
+
+**Task 8 Traceability:**
+
+| Requirement | Implementation method | Primary test | Demonstration fixture | Remaining limitation |
+|---|---|---|---|---|
+| `DEP-001` structure | Bounded POM/JSON/lock parsing with explicit invalid, duplicate, unsupported, and limit outcomes | `blocksDoctypesExternalEntitiesAndDeepOrLargeXml`, `malformedManifestStructureFailsWithoutPartialValues` | Risky and regression fixtures | XML/JSON are parsed as data; Maven model inheritance is not reconstructed. |
+| `DEP-002` lockfile availability | Adjacent directory-local npm manifest/lock pairing | `npmMissingLockfileWarnsForDependenciesAndDoesNotFlagRangesWhenLockIsConsistent`, `lockOnlyUnsupportedManagersAndBinaryInputsAreReportedAsCoverageGaps` | Risky manifest, corrected pair | No lockfile is generated or downloaded. |
+| `DEP-003` consistency | Root identity, direct group, spec, and locked-version comparison | `npmLockfileDriftAndLockedVersionMismatchFailConsistency` | `inconsistent/` regression | Install-time peer and platform resolution is not modeled. |
+| `DEP-004` reproducibility | Offline range satisfaction with consistent-lockfile handling | `npmMissingLockfileWarnsForDependenciesAndDoesNotFlagRangesWhenLockIsConsistent`, `npmRangesPassWhenEverySupportedLockfileFormatPinsThem` | Risky and corrected pairs | Only direct declarations are evaluated. |
+| `DEP-005` SNAPSHOT policy | Local management resolution and SNAPSHOT classification | `riskyMavenVersionsAndConflictsAreReportedWithoutReturningValues` | Risky POM, corrected POM | Repository metadata is not queried. |
+| `DEP-006` dynamic versions | Wildcard, range, and legacy selector classification | `riskyMavenVersionsAndConflictsAreReportedWithoutReturningValues`, `mavenLocalManagementAndPropertyResolutionAvoidFalseFailures` | Risky POM, corrected POM | No version is resolved or downloaded. |
+| `DEP-007` version availability | Explicit/local management lookup with parent/BOM uncertainty | `mavenLocalManagementAndPropertyResolutionAvoidFalseFailures`, `parentBomAndProfileManagedVersionsRemainNotChecked` | Risky POM; `parent/` and `bom/` regression | Parent POMs and imported BOMs are not fetched. |
+| `DEP-008` duplicates | npm group and Maven coordinate conflict comparison | `npmDuplicateAndConflictingDeclarationsAreDistinguished`, `riskyMavenVersionsAndConflictsAreReportedWithoutReturningValues` | Risky npm/POM, corrected pairs | Workspace and override resolution are not modeled. |
+
 **Response Fields:**
 
 | Field | Type | Description |
@@ -482,9 +518,9 @@ Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG"],
-  "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
-  "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES"],
+  "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [
     {
       "ruleId": "DOCKER-001",
@@ -525,6 +561,11 @@ Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per
       "module": "COMPOSE",
       "status": "NOT_CHECKED",
       "findingCount": 1
+    },
+    {
+      "module": "DEPENDENCIES",
+      "status": "PASS",
+      "findingCount": 6
     }
   ],
   "inventory": [
@@ -535,15 +576,32 @@ Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per
       "textContent": true,
       "analyzed": true,
       "analysisStatus": "ANALYZED"
+    },
+    {
+      "path": "package.json",
+      "type": "PACKAGE_MANIFEST",
+      "sizeBytes": 90,
+      "textContent": true,
+      "analyzed": true,
+      "analysisStatus": "ANALYZED"
+    },
+    {
+      "path": "package-lock.json",
+      "type": "PACKAGE_MANIFEST",
+      "sizeBytes": 420,
+      "textContent": true,
+      "analyzed": true,
+      "analysisStatus": "ANALYZED"
     }
   ],
   "limitations": [
     "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, and Spring Boot configuration rules are implemented in the shared project pipeline.",
+    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, Spring Boot configuration, and dependency manifest rules are implemented in the shared project pipeline.",
     "Static secret detection does not validate credentials, resolve references, or prove production readiness.",
     "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
     "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
     "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
+    "Dependency checks evaluate uploaded direct declarations and supported lock metadata; parent POMs, external BOMs, registries, installed packages, and unsupported workspace modes are not resolved.",
     "ZIP input and GitHub repository input are not implemented.",
     "Uploaded files are not executed, built, or sent to external services."
   ]
@@ -557,7 +615,7 @@ The abbreviated example shows field shape only and is not an observed response; 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
 
-**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. The environment, ignore, and Spring Boot analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
+**Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. Dependency XML disables DOCTYPE declarations, external entities, and external DTD/schema access; dependency JSON uses bounded stream constraints. The environment, ignore, Spring Boot, and dependency analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders; the dependency analyzer does not invoke Maven, npm, Git, registries, or package managers. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 
 ## 3. Result Statuses
 
@@ -651,12 +709,14 @@ The error handler avoids exposing internal implementation details. Expected erro
 - Read uploaded bytes only for the request and do not persist project files; acknowledge that the servlet container may spool multipart parts to temporary storage.
 - Return evidence only as `KEYWORD [line N]`; never return instruction arguments, URLs, credentials, environment values, JSON secrets, or shell command text.
 - Do not invoke Docker, containers, shell commands, external services, or AI services for Dockerfile analysis.
+- Parse dependency XML without DOCTYPE, external entities, or external DTD/schema access, and parse dependency JSON with bounded stream constraints.
+- Do not invoke Maven, npm, package managers, registries, or dependency installation for dependency analysis; withhold dependency names, versions, properties, and registry URLs from findings.
 - Avoid exposing internal implementation details in error messages.
 - DNS validation does not guarantee that the destination IP remains pinned at connection time. Complete protection against DNS rebinding is therefore not claimed.
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The frontend displays the complete website-check response and provides a separate Dockerfile analysis view. The standalone Dockerfile view renders standardized findings generically and can display the eight current rule results. The multipart project analysis endpoint is backend-only in this implementation step; no project upload UI is provided yet.
 
@@ -687,6 +747,7 @@ The frontend displays the complete website-check response and provides a separat
 - Eight static secret-detection rules: password/secret assignments, AWS credentials, API keys/tokens, GitHub tokens, PEM private keys, URL credentials, environment fallbacks, and Dockerfile literal assignments
 - Eight static environment configuration rules and six bounded Git/Docker ignore rules
 - Seven static Spring Boot production configuration rules with file and line provenance
+- Eight static dependency manifest rules with directory-scoped Maven/npm analysis and offline lockfile comparison
 - Secret-safe evidence that never includes instruction arguments, environment values, or detected credential values
 
 The website-check, Dockerfile-analysis, and project-analysis endpoints are implemented in the backend and covered by automated backend tests.
@@ -695,7 +756,7 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 - A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
 - ZIP and GitHub repository input
-- Analyzers for dependencies, health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
+- Analyzers for health/reliability beyond Dockerfile rules, CI/CD beyond workflow secret rules, and vulnerability feeds
 - A project upload UI in the frontend
 - `.dockerignore` rule parsing and registry/signature verification
 - Broader frontend and end-to-end automated testing

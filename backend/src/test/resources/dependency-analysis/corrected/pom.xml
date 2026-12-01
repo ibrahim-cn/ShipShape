@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.shipshape.fixture</groupId>
+  <artifactId>corrected-dependencies</artifactId>
+  <version>1.0.0</version>
+  <properties>
+    <library.version>2.3.4</library.version>
+  </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.shipshape.fixture</groupId>
+        <artifactId>managed-library</artifactId>
+        <version>3.2.1</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>com.shipshape.fixture</groupId>
+      <artifactId>fixed-library</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.shipshape.fixture</groupId>
+      <artifactId>property-library</artifactId>
+      <version>${library.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.shipshape.fixture</groupId>
+      <artifactId>managed-library</artifactId>
+    </dependency>
+  </dependencies>
+</project>

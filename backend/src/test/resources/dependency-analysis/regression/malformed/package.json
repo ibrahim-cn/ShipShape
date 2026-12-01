@@ -1,0 +1,8 @@
+{
+  "name": "malformed-dependencies",
+  "version": "1.0.0",
+  "dependencies": {
+    "alpha": "SyntheticTask08DuplicateValueNeverEcho",
+    "alpha": "SyntheticTask08SecondValueNeverEcho"
+  }
+}

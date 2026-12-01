@@ -16,14 +16,14 @@ The objective of ShipShape is to develop a web-based tool that helps developers 
 
 ## Current Status
 
-**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, and Spring Boot configuration analysis**
+**Local prototype with website readiness, Dockerfile and Compose analysis, and static secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analysis**
 
 ShipShape now has a working local prototype with a React and TypeScript frontend connected to a Java 17 and Spring Boot backend. The frontend provides two checks:
 
 - **Website Check:** submit a public URL, then review reachability, HTTP status, response time, HTTPS usage, security headers, the overall readiness status, and individual findings.
 - **Dockerfile Analysis:** paste Dockerfile content, then review rule-based findings for base images, final-stage users, working directories, startup commands, file-transfer instructions, dangerous permissions, health checks, and unsupported syntax.
 
-The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analyzers through a shared pipeline.
+The backend-only project endpoint runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analyzers through a shared pipeline.
 
 The Dockerfile endpoint is `POST /api/checks/dockerfile`. Dockerfile content is analyzed as text and is never executed. Website checks continue to use `POST /api/checks/website`. The multipart project endpoint is `POST /api/projects/analyze/files`.
 
@@ -31,7 +31,7 @@ The shared project pipeline reports `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `N
 
 Verification for the current implementation recorded:
 
-- The backend test suite completed with **272 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 242 tests from Task 6.
+- The backend test suite completed with **312 passing tests** (0 failures, 0 errors, 0 skipped) under Java 17, including all 272 tests recorded before Task 8 and 40 new dependency-analysis tests.
 - The Task 4.1 focused secret-correction regression suite completed with **23 passing tests**.
 - The frontend production build completed successfully with `npm run build`.
 
@@ -209,6 +209,27 @@ Matching is bounded and uses uploaded data only. Unsupported syntax, missing pol
 
 The analyzer does not load Spring runtime configuration, follow imports, or resolve placeholders. Unresolved or conflicting settings are reported as `NOT_CHECKED`. Findings keep the uploaded file and source line without returning configuration values. See the [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 7 verification](evidence/task-07/README.md).
 
+### Dependency Manifest Static Analysis
+
+`DEPENDENCIES` evaluates uploaded `pom.xml`, `package.json`, and `package-lock.json` files. Files are grouped by parent directory so separate Maven and npm projects are compared only with manifests and lockfiles uploaded beside them. Supported npm groups are `dependencies`, `devDependencies`, `optionalDependencies`, and `peerDependencies`. Lockfile versions 1, 2, and 3 are read for supported direct-dependency comparison; version 4 and unknown versions are `NOT_CHECKED`.
+
+| Rule | Check |
+|---|---|
+| `DEP-001` | Supported manifest or lockfile structure. Malformed input fails; unreadable, unsupported, or over-limit input is `NOT_CHECKED`. |
+| `DEP-002` | Adjacent npm lockfile availability for a manifest with direct dependencies. |
+| `DEP-003` | npm manifest and lockfile consistency for root identity, direct declarations, and locked versions. |
+| `DEP-004` | Direct npm version reproducibility. A consistent lockfile pins floating ranges; an absent or inconsistent lockfile warns when floating declarations are present. |
+| `DEP-005` | Direct Maven `SNAPSHOT` versions, including versions resolved from local dependency management. |
+| `DEP-006` | Direct Maven dynamic selectors, wildcards, ranges, `LATEST`, and `RELEASE`. |
+| `DEP-007` | Direct Maven version availability. A missing version with no local management fails; possible parent-POM or imported-BOM management is `NOT_CHECKED`. |
+| `DEP-008` | Duplicate or conflicting declarations across supported npm groups or Maven direct and locally managed dependencies. |
+
+Maven property resolution is limited to same-POM properties and project coordinates; `env.*` and other unresolved properties cannot establish a passing check. Parent POMs, imported BOMs, registries, artifacts, and installed dependency graphs are never resolved. npm workspaces, `overrides`, and bundled dependencies make affected checks `NOT_CHECKED` rather than guessing a resolution. Version comparison is offline and handles documented npm SemVer ranges and tags, including prerelease and build metadata rules; unsupported expressions remain `NOT_CHECKED`.
+
+The XML parser disables DOCTYPE declarations, external entities, and external DTD/schema access. JSON parsing is bounded, duplicate dependency-map keys are rejected, and binary or invalid UTF-8 uploads are unsupported. Limits are 512,000 characters per manifest, 32 JSON/XML nesting levels, 40,000 JSON tokens, 12,000 XML elements, 512 declarations per manifest, 2,000 lock entries per lockfile, and 6,000 retained project entries. Findings contain fixed explanations, normalized file/line metadata, and category-only evidence; dependency names, versions, properties, registry URLs, and parser exception text are withheld. See the [API rules](api/api-design.md#24-project-file-upload-analysis-implemented) and [Task 8 verification](evidence/task-08/README.md).
+
+Demonstration fixtures are in `backend/src/test/resources/dependency-analysis/`. The risky fixture reports `DEPENDENCIES=FAIL` with all eight rules present; the corrected fixture passes all eight; the regression fixture covers lockfile drift, legacy and workspace gaps, parent/BOM uncertainty, and malformed input.
+
 ### Health Check
 
 `GET /api/health` reports that the backend is running.
@@ -219,7 +240,7 @@ Website URL checks validate user input and block requests to localhost, private 
 
 ## Planned Functionality
 
-- Add the remaining analyzers for dependencies, CI/CD, health/reliability, and vulnerability feeds.
+- Add the remaining analyzers for CI/CD, health/reliability, and vulnerability feeds.
 - Complete broader frontend and end-to-end validation evidence.
 - Prepare and complete AWS deployment.
 - Refine the README and final project documentation.
@@ -235,6 +256,7 @@ Website URL checks validate user input and block requests to localhost, private 
 - Rule-based Dockerfile analysis
 - Rule-based Docker Compose static analysis
 - Rule-based static secret and credential detection
+- Rule-based dependency manifest analysis
 - Results with explanations and improvement suggestions
 - A web interface for submitting URLs and Dockerfiles
 - Deployment on AWS
@@ -406,6 +428,8 @@ Request:
 curl -X POST http://localhost:8080/api/projects/analyze/files \
   -F "files=@Dockerfile" \
   -F "files=@compose.yaml" \
+  -F "files=@package.json" \
+  -F "files=@package-lock.json" \
   -F "projectName=demo"
 ```
 
@@ -417,12 +441,14 @@ Abbreviated response shape (not an observed response):
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG"],
-  "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
-  "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES"],
+  "incompleteModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
+  "notCheckedModules": ["ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "inventory": [
     { "path": "Dockerfile", "type": "DOCKERFILE", "analyzed": true, "analysisStatus": "ANALYZED" },
-    { "path": "compose.yaml", "type": "COMPOSE", "analyzed": true, "analysisStatus": "ANALYZED" }
+    { "path": "compose.yaml", "type": "COMPOSE", "analyzed": true, "analysisStatus": "ANALYZED" },
+    { "path": "package.json", "type": "PACKAGE_MANIFEST", "analyzed": true, "analysisStatus": "ANALYZED" },
+    { "path": "package-lock.json", "type": "PACKAGE_MANIFEST", "analyzed": true, "analysisStatus": "ANALYZED" }
   ]
 }
 ```
@@ -552,6 +578,10 @@ Upload the [risky and corrected projects](backend/src/test/resources/ignore-anal
 
 Use the [Task 7 reproduction command](evidence/task-07/README.md#live-reproduction) to upload the [risky and corrected projects](backend/src/test/resources/spring-config-analysis/README.md). The risky fixture reports `SPRING_CONFIG=FAIL` for destructive schema configuration and warns on other production settings. The corrected production overlay passes all seven evaluated checks even though the development file still contains development settings. The regression fixture reports `NOT_CHECKED` for conflicting, unresolved, imported, or malformed inputs.
 
+### Scenario 10: Dependency Manifests Through the Project Endpoint
+
+Use the [Task 8 reproduction command](evidence/task-08/README.md#live-reproduction) to upload the [risky, corrected, and regression projects](backend/src/test/resources/dependency-analysis/README.md). Preserve nested multipart filenames such as `inconsistent/package.json`. The risky fixture reports `DEPENDENCIES=FAIL` with all eight rules present; the corrected fixture passes all eight; the regression fixture covers lockfile drift, legacy and workspace gaps, parent/BOM uncertainty, and malformed input. Responses omit fixture dependency names and versions.
+
 ## Testing and Build Commands
 
 ### Backend Tests
@@ -566,7 +596,7 @@ mvn test
 The current verification run recorded:
 
 ```text
-Tests run: 272, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 312, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
@@ -586,7 +616,8 @@ This runs the TypeScript check and the Vite production build. The current implem
 - Dockerfile analysis is static and rule-based. It does not build an image, run a container, execute Dockerfile instructions, check registry state, parse `.dockerignore` rules, or provide a complete security audit.
 - The Dockerfile analyzer covers the eight documented rules and does not evaluate every Dockerfile best practice.
 - Compose analysis parses each file independently. Environment analysis checks whether a relative `env_file` exists in the uploads; it does not resolve Compose overrides or runtime interpolation.
-- Dockerfile, Compose, secret, environment, ignore-file, and Spring Boot configuration analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, and dependency manifest analysis are implemented in the shared project pipeline; other declared modules are reported as `NOT_CHECKED`.
+- Dependency analysis does not resolve parent POMs, external BOMs, registries, installed packages, lockfile version 4, npm workspaces, `overrides`, or bundled dependencies. It compares uploaded direct declarations and supported lock metadata only.
 - Static secret detection does not validate credentials, resolve references, parse every structured format, or prove that a project is production-ready.
 - Static environment analysis does not reproduce full framework, shell, Docker build, or runtime configuration semantics or inspect external secret stores. Spring-specific production policy is assessed by `SPRING_CONFIG`.
 - Ignore-file analysis does not read Git tracking state, global excludes, or host files. It supports case-sensitive matching and a documented subset of Git/Docker patterns and local build contexts. It does not infer which descendants of a directory copy are individually needed.
@@ -611,7 +642,7 @@ This runs the TypeScript check and the Vite production build. The current implem
 | Week 8 | Report completion, README refinement, and AWS deployment preparation |
 | Week 9 | AWS deployment, final demonstration, and presentation |
 
-The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 environment analysis, Task 6 ignore-file analysis, and Task 7 Spring Boot configuration analysis are implemented.
+The plan may be adjusted as development progresses. The Week 5 website and Dockerfile work, Task 3 Compose analysis, Task 4 static secret detection, Task 5 environment analysis, Task 6 ignore-file analysis, Task 7 Spring Boot configuration analysis, and Task 8 dependency manifest analysis are implemented.
 
 ## GitHub Issues
 

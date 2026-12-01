@@ -1,0 +1,31 @@
+Task 8 live API verification (Java 17; loopback)
+GET /api/health: HTTP 200
+POST /api/projects/analyze/files: HTTP 200 for risky, corrected, regression, real-lockfile, XXE, and binary probes
+Implemented modules: COMPOSE, DEPENDENCIES, DOCKERFILE, ENVIRONMENT, IGNORE, SECRETS, SPRING_CONFIG
+
+Fixture                     Files  Overall      DEPENDENCIES  Findings  DEP module findings  Inventory
+Risky                       2      FAIL         FAIL          23        12                   ANALYZED
+Corrected                   3      NOT_CHECKED  PASS          22        11                   ANALYZED
+Regression                 10      FAIL         FAIL          53        42                   8 ANALYZED, 2 PARSE_ERROR
+Frontend real lock pair     2      NOT_CHECKED  PASS           6         6                   ANALYZED
+
+Rule        Risky                              Corrected  Regression
+DEP-001     PASS 2                             PASS 3     PASS 7, FAIL 2, NOT_CHECKED 1
+DEP-002     WARNING 1                          PASS 1     PASS 1, NOT_CHECKED 3
+DEP-003     NOT_CHECKED 1                      PASS 1     FAIL 1, NOT_CHECKED 3
+DEP-004     WARNING 1                          PASS 1     WARNING 1, NOT_CHECKED 3
+DEP-005     WARNING 1, NOT_CHECKED 1           PASS 1     NOT_CHECKED 3
+DEP-006     WARNING 1, NOT_CHECKED 1           PASS 1     NOT_CHECKED 3
+DEP-007     FAIL 1                             PASS 1     NOT_CHECKED 3
+DEP-008     FAIL 1, WARNING 1                  PASS 2     FAIL 1, PASS 4, NOT_CHECKED 3
+
+Risky findings included DEP-002/DEP-004 warnings, DEP-003 not checked without a lockfile, and DEP-007/DEP-008 failures. Corrected returned PASS for all eight rules, including both Maven and npm contexts. Regression covered inconsistent v2 lock drift, unsupported v4 lock input, workspace and parent/BOM coverage gaps, malformed XML/JSON, and duplicate npm keys. The real frontend package.json plus package-lock.json pair returned DEPENDENCIES=PASS with six findings.
+
+All fixture projects had overall coverageComplete=false because other modules lacked applicable input or remain unimplemented.
+Boundary probes:
+- DOCTYPE/external-entity POM: DEPENDENCIES=FAIL; inventory PARSE_ERROR; no /etc/passwd content or external path in the response.
+- Random binary POM: DEPENDENCIES=NOT_CHECKED; inventory UNSUPPORTED.
+- Unsupported v4 package-lock.json: explicit NOT_CHECKED coverage, no partial comparison.
+Complete responses omitted all tested fixture dependency names, versions, properties, registry-like values, and synthetic markers.
+Dependency findings used category-only evidence: dependency-metadata (values withheld).
+The temporary backend was stopped and the loopback port confirmed closed.

@@ -1,0 +1,13 @@
+{
+  "name": "corrected-dependencies",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "alpha": "^1.2.0",
+    "beta": "~2.1.0",
+    "gamma": "3.0.0"
+  },
+  "devDependencies": {
+    "delta": "^4.0.0"
+  }
+}
