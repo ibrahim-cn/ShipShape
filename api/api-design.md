@@ -70,11 +70,11 @@ The implemented endpoints do not use a version prefix. Existing check endpoints 
 - Accept only `http` and `https` schemes.
 - Reject URLs that contain credentials.
 - Block localhost, private IP addresses, link-local addresses, and other internal or reserved destinations.
-- Resolve hostnames and reject domains that resolve to non-public addresses.
+- Resolve each destination once per hop. Reject the entire answer if any address is non-public, including mixed public and private results.
 - Follow redirects manually and revalidate each redirect target.
 - Allow up to five redirects and reject redirect loops.
-- Apply a 5-second connection timeout and an 8-second request timeout.
-- Send an HTTP `GET` request to the validated destination.
+- Cap the connect, TLS handshake, and response I/O timeouts using the budget remaining at the start of the connection.
+- Send an HTTP `GET` on a direct socket pinned to a validated address. Preserve the URL hostname for HTTP, HTTPS certificate and hostname verification, and SNI.
 - Check whether the website is reachable and record the HTTP status code.
 - Measure response time.
 - Check HTTPS usage.
@@ -744,7 +744,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 - Parse dependency XML without DOCTYPE, external entities, or external DTD/schema access, and parse dependency JSON with bounded stream constraints.
 - Do not invoke Maven, npm, package managers, registries, or dependency installation for dependency analysis; withhold dependency names, versions, properties, and registry URLs from findings.
 - Avoid exposing internal implementation details in error messages.
-- DNS validation does not guarantee that the destination IP remains pinned at connection time. Complete protection against DNS rebinding is therefore not claimed.
+- Each website connection uses its pinned numeric address without DNS fallback or proxy routing. The service validates each followed redirect as a separate hop. Deployment-level egress restrictions are outside the application's verification.
 
 ## 6. Scope and Limitations
 

@@ -134,7 +134,7 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 ## Known limitations
 
 - Static analysis does not build images or execute uploaded files, health commands, or deployments. It cannot resolve runtime configuration or guarantee production readiness. Dependency checks use supported manifests and lockfiles; they do not perform vulnerability analysis.
-- URL and DNS validation precede each request, but connection-time IP pinning is not implemented. Live timeout and redirect evidence is limited; the five-URL performance observation does not establish load performance.
+- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Production egress enforcement and controlled live timeout behavior have not been verified; the five-URL observation does not establish load performance.
 - ZIP and GitHub repository intake, CI/CD analysis, vulnerability analysis, and AWS deployment are not implemented. `CI_CD` and `VULNERABILITIES` are reported as `NOT_CHECKED`.
 
 ## Future improvements

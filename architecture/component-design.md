@@ -26,9 +26,9 @@ It also handles validation errors, status aggregation, and response formatting.
 
 This component validates submitted URLs before the system sends requests to target websites.
 
-It checks for localhost, private IP addresses, link-local addresses, and hostnames that resolve to non-public destinations. Redirect destinations are also validated to prevent requests to internal resources.
+`UrlValidator` checks HTTP(S) URL syntax, hostname restrictions, and resolved addresses. `WebsiteCheckService` resolves once per hop and rejects the entire result if any address is blocked. Each followed redirect goes through the same policy.
 
-URL validation does not guarantee connection-time IP pinning, so complete protection against DNS rebinding is not claimed.
+`PinnedWebsiteHttpTransport` opens a direct socket to the approved numeric address using Apache HttpClient. The requested hostname remains the HTTP and TLS identity, including certificate hostname verification and SNI. The transport has no DNS fallback, automatic redirects, or socket reuse across hops.
 
 ### 2.4 Website Readiness Checker
 

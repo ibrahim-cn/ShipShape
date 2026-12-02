@@ -52,4 +52,18 @@ class WebsiteCheckControllerTest {
                 .andExpect(jsonPath("$.httpStatusCode").value(200))
                 .andExpect(jsonPath("$.httpsEnabled").value(true));
     }
+
+    @Test
+    void forbiddenMetadataUrlReturnsSanitizedJsonError() throws Exception {
+        WebsiteCheckService secured = new WebsiteCheckService();
+        when(websiteCheckService.check(anyString())).thenAnswer(call -> secured.check(call.getArgument(0)));
+
+        WebsiteCheckRequest request = new WebsiteCheckRequest("http://metadata.google.internal./private");
+        mockMvc.perform(post("/api/checks/website")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Host not allowed"))
+                .andExpect(jsonPath("$.url").doesNotExist());
+    }
 }

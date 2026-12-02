@@ -9,13 +9,11 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
+import java.net.UnknownHostException;
 import java.net.http.HttpHeaders;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,44 +26,29 @@ import java.util.regex.Pattern;
 public class WebsiteCheckService {
 
     private static final int MAX_REDIRECTS = 5;
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(8);
     private static final Pattern HSTS_MAX_AGE = Pattern.compile("(?:^|;)\\s*max-age\\s*=\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
 
-    private final HttpClient httpClient;
+    private final WebsiteHttpTransport transport;
     private final DnsResolver dnsResolver;
     private final Duration requestTimeout;
     private final Duration totalDeadline;
 
-    public interface DnsResolver {
-        InetAddress[] resolve(String host) throws Exception;
-    }
-
-    public static class DefaultDnsResolver implements DnsResolver {
-        @Override
-        public InetAddress[] resolve(String host) throws Exception {
-            return InetAddress.getAllByName(host);
-        }
+    interface DnsResolver {
+        InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
     public WebsiteCheckService() {
-        this(HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(CONNECT_TIMEOUT)
-                .build(), new DefaultDnsResolver(), REQUEST_TIMEOUT, Duration.ofSeconds(10));
+        this(new PinnedWebsiteHttpTransport(), InetAddress::getAllByName);
     }
 
-    public WebsiteCheckService(HttpClient httpClient) {
-        this(httpClient, new DefaultDnsResolver(), REQUEST_TIMEOUT, Duration.ofSeconds(10));
+    WebsiteCheckService(WebsiteHttpTransport transport, DnsResolver dnsResolver) {
+        this(transport, dnsResolver, REQUEST_TIMEOUT, Duration.ofSeconds(10));
     }
 
-    public WebsiteCheckService(HttpClient httpClient, DnsResolver dnsResolver) {
-        this(httpClient, dnsResolver, REQUEST_TIMEOUT, Duration.ofSeconds(10));
-    }
-
-    WebsiteCheckService(HttpClient httpClient, DnsResolver dnsResolver, Duration requestTimeout, Duration totalDeadline) {
-        this.httpClient = httpClient;
-        this.dnsResolver = dnsResolver != null ? dnsResolver : new DefaultDnsResolver();
+    WebsiteCheckService(WebsiteHttpTransport transport, DnsResolver dnsResolver, Duration requestTimeout, Duration totalDeadline) {
+        this.transport = transport;
+        this.dnsResolver = dnsResolver;
         this.requestTimeout = requestTimeout;
         this.totalDeadline = totalDeadline;
     }
@@ -75,14 +58,7 @@ public class WebsiteCheckService {
         WebsiteCheckResponse response = new WebsiteCheckResponse();
         response.setUrl(url);
 
-        URI currentUri;
-        try {
-            currentUri = UrlValidator.validateAndParse(url);
-        } catch (BadRequestException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new BadRequestException("Malformed URL");
-        }
+        URI currentUri = UrlValidator.parseHttpUri(url);
 
         response.setSubmittedUrlScheme(currentUri.getScheme());
         response.setFinalUrlScheme(currentUri.getScheme());
@@ -94,71 +70,31 @@ public class WebsiteCheckService {
         Set<String> visited = new HashSet<>();
 
         try {
-            int redirects = 0;
-            while (redirects <= MAX_REDIRECTS) {
-                if (visited.contains(currentUri.toString())) {
+            for (int redirects = 0; ; redirects++) {
+                if (!visited.add(currentUri.toString())) {
                     throw new BadRequestException("Redirect loop detected");
                 }
-                visited.add(currentUri.toString());
-
-                Duration timeouts = remainingTimeout(startTime);
-                validateForRequest(currentUri);
-
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(currentUri)
-                        .timeout(timeouts)
-                        .method("GET", HttpRequest.BodyPublishers.noBody())
-                        .header("User-Agent", "ShipShape-PreDeployment-Checker")
-                        .build();
-
-                HttpResponse<Void> httpResponse;
-                try {
-                    httpResponse = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
-                } catch (HttpConnectTimeoutException ex) {
-                    throw new BadRequestException("Request timed out");
-                } catch (java.net.SocketTimeoutException ex) {
-                    throw new BadRequestException("Request timed out");
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    throw new BadRequestException("Request failed");
-                } catch (IOException ex) {
-                    // Don't leak details
-                    throw new BadRequestException("Request failed");
-                }
+                // DNS can consume part of the budget; check it again before opening the connection.
+                remainingTimeout(startTime);
+                InetAddress destination = resolveDestination(currentUri);
+                WebsiteHttpTransport.Response httpResponse = transport.get(currentUri, destination, remainingTimeout(startTime));
 
                 httpStatusCode = httpResponse.statusCode();
                 lastHeaders = httpResponse.headers();
                 reachable = true;
 
-                // Check for redirect
-                if (isRedirect(httpStatusCode)) {
-                    String location = httpResponse.headers().firstValue("Location").orElse(null);
-                    if (location == null || location.isEmpty()) {
-                        break;
-                    }
-                    URI nextUri = resolveRedirect(currentUri, location);
-                    // Revalidate redirect target
-                    try {
-                        nextUri = UrlValidator.validateAndParse(nextUri.toString());
-                    } catch (BadRequestException e) {
-                        throw e;
-                    }
-                    validateForRequest(nextUri);
-                    currentUri = nextUri;
-                    redirects++;
-                    // continue loop to validate and request next
-                    continue;
+                String location = lastHeaders.firstValue("Location").orElse(null);
+                if (!isRedirect(httpStatusCode) || location == null || location.isEmpty()) {
+                    break;
                 }
-
-                break;
+                if (redirects == MAX_REDIRECTS) {
+                    throw new BadRequestException("Too many redirects");
+                }
+                currentUri = UrlValidator.parseHttpUri(resolveRedirect(currentUri, location).toString());
             }
-
-            if (redirects > MAX_REDIRECTS) {
-                throw new BadRequestException("Too many redirects");
-            }
-        } catch (BadRequestException e) {
-            throw e;
-        } catch (Exception e) {
+        } catch (SocketTimeoutException ex) {
+            throw new BadRequestException("Request timed out");
+        } catch (IOException ex) {
             throw new BadRequestException("Request failed");
         }
 
@@ -297,29 +233,22 @@ public class WebsiteCheckService {
         return Duration.ofMillis(Math.min(requestTimeout.toMillis(), remaining));
     }
 
-    private void validateForRequest(URI uri) {
-        UrlValidator.validateAndParse(uri.toString());
+    private InetAddress resolveDestination(URI uri) {
+        InetAddress[] answers;
         try {
-            String host = uri.getHost();
-            if (host == null) {
-                throw new BadRequestException("Invalid host");
-            }
-            InetAddress[] addresses = dnsResolver.resolve(host);
-            if (addresses == null || addresses.length == 0) {
-                throw new BadRequestException("Host not allowed");
-            }
-            for (InetAddress addr : addresses) {
-                UrlValidator.validateAddress(addr);
-                // Extra check - ensure not resolving to cloud metadata common IPs
-                if (addr.getHostAddress().equals("169.254.169.254")) {
-                    throw new BadRequestException("Host not allowed");
-                }
-            }
-        } catch (BadRequestException e) {
-            throw e;
-        } catch (Exception e) {
+            answers = dnsResolver.resolve(uri.getHost());
+        } catch (UnknownHostException | SecurityException ex) {
             throw new BadRequestException("Host not allowed");
         }
+        if (answers == null || answers.length == 0) {
+            throw new BadRequestException("Host not allowed");
+        }
+        // Reject a mixed result before any connection, then pin this hop to the first vetted address.
+        InetAddress[] snapshot = answers.clone();
+        for (InetAddress address : snapshot) {
+            UrlValidator.validateAddress(address);
+        }
+        return snapshot[0];
     }
 
     private boolean isRedirect(int statusCode) {
