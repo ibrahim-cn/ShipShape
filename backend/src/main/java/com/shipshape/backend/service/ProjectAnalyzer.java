@@ -14,4 +14,16 @@ public interface ProjectAnalyzer {
     default List<ProjectAnalyzerFileResult> analyzedFiles(ProjectContext context, List<Finding> findings) {
         return List.of();
     }
+
+    /** For analyzers whose file coverage must come from the same bounded evaluation as their findings. */
+    interface WithInventory extends ProjectAnalyzer {
+        Evaluation evaluate(ProjectContext context);
+
+        @Override
+        default List<Finding> analyze(ProjectContext context) {
+            return evaluate(context).findings();
+        }
+    }
+
+    record Evaluation(List<Finding> findings, List<ProjectAnalyzerFileResult> files) { }
 }

@@ -1,0 +1,49 @@
+[INFO] Results:
+[INFO]
+[ERROR] Failures:
+[ERROR]   HealthReliabilityIntegrationTest.interpolatedDependencyIsRedactedAcrossTheResponse:118 expected: <false> but was: <true>
+[ERROR]   HealthReliabilityHardeningTest.disclosure:72->spring:33->expect:30 HEALTH-003 ==> expected: <WARNING> but was: <NOT_CHECKED>
+[ERROR]   HealthReliabilityHardeningTest.disclosure:72->spring:33->expect:30 HEALTH-003 ==> expected: <WARNING> but was: <NOT_CHECKED>
+[ERROR]   HealthReliabilityHardeningTest.execTests:96->expect:30 DOCKER-008 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.execTests:96->expect:30 DOCKER-008 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.explicitExposureDecisions:58->spring:33->expect:30 HEALTH-001 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.independentCandidates:39->expect:29 HEALTH-004 @ application-prod.properties ==> expected: <1> but was: <0>
+[ERROR]   HealthReliabilityHardeningTest.independentCandidates:39->expect:29 HEALTH-004 @ application-prod.properties ==> expected: <1> but was: <0>
+[ERROR]   HealthReliabilityHardeningTest.inventoryAfterFindingCap:122 expected: <[ANALYZED, NOT_ANALYZED, NOT_ANALYZED]> but was: <[ANALYZED, ANALYZED, ANALYZED]>
+[ERROR]   HealthReliabilityHardeningTest.laterActiveDocumentWins:51->expect:30 HEALTH-004 ==> expected: <PASS> but was: <NOT_CHECKED>
+[ERROR]   HealthReliabilityHardeningTest.longFileShortDeclarationAndOptionLimit:113->expect:29 RELIABILITY-001 @ Dockerfile ==> expected: <1> but was: <0>
+[ERROR]   HealthReliabilityHardeningTest.nonHealthDependency:106->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.nonHealthDependency:106->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.nonHealthDependency:106->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.overlayAndIrrelevantMalformedSibling:47->expect:29 HEALTH-004 @ application.properties ==> expected: <1> but was: <0>
+[ERROR]   HealthReliabilityHardeningTest.overlayAndIrrelevantMalformedSibling:47->expect:29 HEALTH-004 @ application.properties ==> expected: <1> but was: <0>
+[ERROR]   HealthReliabilityHardeningTest.pairedTiming:87->expect:30 RELIABILITY-001 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.pairedTiming:87->expect:30 RELIABILITY-001 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.pairedTiming:87->expect:30 RELIABILITY-001 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.pairedTiming:87->expect:30 RELIABILITY-001 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.probeListAndDisablement:65->spring:33->expect:30 HEALTH-002 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <WARNING> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.resourceQuantities:110->expect:30 RELIABILITY-003 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.retriesAloneDoNotEstablishTiming:90->expect:30 RELIABILITY-001 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.springTime:80->spring:33->expect:30 HEALTH-004 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.springTime:80->spring:33->expect:30 HEALTH-004 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.springTime:80->spring:33->expect:30 HEALTH-004 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.targetState:102->expect:30 RELIABILITY-002 ==> expected: <PASS> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.targetState:102->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.targetState:102->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.targetState:102->expect:30 RELIABILITY-002 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[ERROR]   HealthReliabilityHardeningTest.unknownConditionalOverlay:55->spring:33->expect:30 HEALTH-004 ==> expected: <NOT_CHECKED> but was: <PASS>
+[ERROR]   HealthReliabilityHardeningTest.unknownConditionalOverlay:55->spring:33->expect:30 HEALTH-004 ==> expected: <NOT_CHECKED> but was: <WARNING>
+[INFO]
+[ERROR] Tests run: 58, Failures: 38, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  4.120 s
+[INFO] Finished at: 2026-12-04T01:14:37+03:00

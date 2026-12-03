@@ -12,6 +12,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -102,11 +103,58 @@ class HealthReliabilityIntegrationTest {
             files.add(new MockMultipartFile("files", path, "text/plain",
                     Files.readAllBytes(Path.of("src/test/resources/health-reliability", name, path))));
         }
+        return analyze(name, files);
+    }
+
+    @Test
+    void interpolatedDependencyIsRedactedAcrossTheResponse() throws Exception {
+        var upload = text("compose.yml", "services:\n  app:\n    depends_on: [\"${TARGET:-SyntheticHealthFallback}\"]\n");
+        var result = analyze("dependency-redaction", List.of(upload));
+        assertFalse(result.body().contains("SyntheticHealthFallback"));
+        assertTrue(hasService(result, "RELIABILITY-002", "NOT_CHECKED", "unknown", "compose.yml"));
+        assertTrue(result.report().incompleteModules().contains("HEALTH_RELIABILITY"));
+    }
+
+    @Test
+    void dependencyMappingKeyAndDeclarationAreRedactedInTheWholeResponse() throws Exception {
+        var upload = text("compose.yml", """
+                services:
+                  app:
+                    depends_on:
+                      "${TARGET:-SyntheticHealthKey}": {condition: service_healthy}
+                  "${TARGET:-SyntheticHealthKey}": {image: 'example/app:1'}
+                """);
+        var result = analyze("dependency-mapping-redaction", List.of(upload));
+        assertTrue(hasService(result, "RELIABILITY-002", "NOT_CHECKED", "unknown", "compose.yml"));
+        assertSafe(result);
+    }
+
+    @Test
+    void scopedDockerfileLimitDoesNotOverrideValidCoreInventory() throws Exception {
+        String healthcheck = "FROM alpine:3.20\nHEALTHCHECK --interval=30s --timeout=5s CMD ";
+        var result = analyze("inventory", List.of(
+                text("long/Dockerfile", "# filler\n".repeat(460) + healthcheck + "probe"),
+                text("limited/Dockerfile", healthcheck + "x ".repeat(130) + "probe"),
+                text("blank/Dockerfile", " \t\n")
+        ));
+        assertTrue(has(result, "RELIABILITY-001", "PASS", "long/Dockerfile"));
+        assertTrue(has(result, "HEALTH_RELIABILITY.LIMIT", "NOT_CHECKED", "limited/Dockerfile"));
+        assertTrue(result.report().incompleteModules().contains("HEALTH_RELIABILITY"));
+        assertEquals(FileAnalysisStatus.ANALYZED, inventory(result, "long/Dockerfile").analysisStatus());
+        assertEquals(FileAnalysisStatus.ANALYZED, inventory(result, "limited/Dockerfile").analysisStatus());
+        assertEquals(FileAnalysisStatus.PARSE_ERROR, inventory(result, "blank/Dockerfile").analysisStatus());
+    }
+
+    private Result analyze(String name, List<MockMultipartFile> files) throws Exception {
         var request = multipart("/api/projects/analyze/files");
         files.forEach(request::file);
         String body = mvc.perform(request.param("projectName", "health-" + name)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return new Result(body, mapper.readValue(body, ProjectAnalysisResponse.class));
+    }
+
+    private static MockMultipartFile text(String path, String content) {
+        return new MockMultipartFile("files", path, "text/plain", content.getBytes(StandardCharsets.UTF_8));
     }
 
     private static List<Finding> health(Result result) {

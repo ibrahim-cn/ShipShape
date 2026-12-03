@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CancellationException;
@@ -229,7 +230,9 @@ public class ProjectAnalysisService implements AutoCloseable {
     private static ModuleResult analyze(AnalyzerBudget budget, String module, ProjectAnalyzer analyzer, ProjectContext context)
             throws TimeoutException, InterruptedException {
         budget.check();
-        List<Finding> output = analyzer.analyze(context);
+        var evaluation = analyzer instanceof ProjectAnalyzer.WithInventory withInventory
+                ? Objects.requireNonNull(withInventory.evaluate(context)) : null;
+        List<Finding> output = evaluation == null ? analyzer.analyze(context) : evaluation.findings();
         budget.check();
         if (output == null || output.isEmpty()) {
             return unchecked(module, "ANALYZER.NO_RESULT", "The analyzer returned no findings for this module.");
@@ -241,6 +244,11 @@ public class ProjectAnalysisService implements AutoCloseable {
         List<Finding> published = List.copyOf(findings);
         if (published.stream().anyMatch(f -> f.getStatus() == null || !VALID_STATUSES.contains(f.getStatus()))) {
             throw new IllegalStateException("Invalid analyzer result status");
+        }
+        if (evaluation != null) {
+            List<ProjectAnalyzerFileResult> files = List.copyOf(evaluation.files());
+            budget.check();
+            return new ModuleResult(published, files);
         }
         List<Finding> callbackView = published.stream()
                 .map(ProjectAnalysisService::copyFinding)

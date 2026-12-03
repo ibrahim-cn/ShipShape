@@ -5,6 +5,8 @@ import com.shipshape.backend.dto.FindingSeverity;
 import com.shipshape.backend.dto.FindingStatus;
 import com.shipshape.backend.dto.ProjectContext;
 import com.shipshape.backend.dto.ProjectFile;
+import com.shipshape.backend.service.SpringProductionConfig.Location;
+import com.shipshape.backend.service.SpringProductionConfig.Source;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -16,21 +18,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import static com.shipshape.backend.service.SpringConfigParser.key;
+import static com.shipshape.backend.service.SpringProductionConfig.location;
+import static com.shipshape.backend.service.SpringProductionConfig.setting;
 
 @Service
 public class SpringConfigurationAnalysisService {
     private static final int MAX_PROJECT_SETTINGS = 6_000;
     private static final int MAX_PROJECT_DOCUMENTS = 128;
     private static final int MAX_FINDINGS = 240;
-    private static final Set<String> PRODUCTION = Set.of("prod", "production");
-    private static final Pattern SIMPLE_PROFILE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
     private static final Pattern ENDPOINT = Pattern.compile("[a-z][a-z0-9-]{0,63}");
     private static final Set<String> SENSITIVE_ENDPOINTS = Set.of("env", "configprops", "heapdump", "shutdown", "loggers", "threaddump");
-    private static final Set<String> LOADER_KEYS = Set.of(key("spring.config.import"), key("spring.config.location"),
-            key("spring.config.additional-location"), key("spring.config.name"), key("spring.profiles.include"),
-            key("spring.config.activate.on-cloud-platform"));
-    private static final String ACTIVE = "spring.profiles.active";
     private static final List<String> LIMITATIONS = List.of(
             "Only supplied configuration in the same upload directory is considered; runtime profile activation is not verified.",
             "Placeholders, external imports, runtime overrides, and deployment topology are not resolved.",
@@ -40,7 +37,7 @@ public class SpringConfigurationAnalysisService {
     private final SpringConfigParser parser = new SpringConfigParser();
 
     public List<Finding> analyze(ProjectContext context) {
-        Map<String, List<ConfigFile>> scopes = new LinkedHashMap<>();
+        Map<String, List<Source>> scopes = new LinkedHashMap<>();
         Output output = new Output();
         int settings = 0;
         int documents = 0;
@@ -70,12 +67,12 @@ public class SpringConfigurationAnalysisService {
             }
             String directory = file.path().substring(0, Math.max(0, file.path().lastIndexOf('/')));
             scopes.computeIfAbsent(directory, ignored -> new ArrayList<>())
-                    .add(new ConfigFile(new Location(file.path(), null), SpringConfigParser.filenameProfile(file.path()), result));
+                    .add(new Source(file.path(), SpringConfigParser.filenameProfile(file.path()), result));
         }
         if (scopes.isEmpty()) {
             output.add(notChecked(Rule.PROFILE, "No supported application configuration was uploaded.", new Location(null, null)));
         }
-        for (List<ConfigFile> scope : scopes.values()) {
+        for (List<Source> scope : scopes.values()) {
             if (output.limited) {
                 break;
             }
@@ -84,86 +81,26 @@ public class SpringConfigurationAnalysisService {
         return output.finish();
     }
 
-    private void analyzeScope(List<ConfigFile> files, Output output) {
-        Map<String, Location> profiles = new LinkedHashMap<>();
-        SpringConfigParser.Setting active = null;
-        for (ConfigFile file : files) {
-            if (isProduction(file.profile())) {
-                profiles.putIfAbsent(file.profile(), file.location());
-            }
-            if (file.profile() != null || !file.usable()) {
-                continue;
-            }
-            SpringConfigParser.Setting fileActive = null;
-            for (var document : file.result().documents()) {
-                Activation activation = activation(document.items());
-                if (isProduction(activation.profile())) {
-                    profiles.putIfAbsent(activation.profile(), location(activation.source()));
-                }
-                if (activation.source() == null) {
-                    var value = setting(document.items(), ACTIVE);
-                    if (value != null) {
-                        fileActive = value;
-                    }
-                }
-            }
-            if (fileActive != null) {
-                active = active == null ? fileActive : active.agreeOrUnresolved(fileActive);
-            }
+    private void analyzeScope(List<Source> files, Output output) {
+        var candidates = SpringProductionConfig.discover(files);
+        if (candidates.unresolvedActive() != null) {
+            output.add(notChecked(Rule.PROFILE, "The active profile is unresolved, conflicting, or not a single supported identifier.",
+                    location(candidates.unresolvedActive())));
         }
-        if (active != null) {
-            String declared = simpleProfile(active);
-            if (isProduction(declared)) {
-                profiles.putIfAbsent(declared, location(active));
-            } else if (declared == null) {
-                output.add(notChecked(Rule.PROFILE, "The active profile is unresolved, conflicting, or not a single supported identifier.",
-                        location(active)));
-            }
-        }
-        if (profiles.isEmpty()) {
+        if (candidates.profiles().isEmpty()) {
             output.add(notChecked(Rule.PROFILE, "No literal supported production profile was established in this configuration directory.",
                     files.get(0).location()));
         }
-        profiles.forEach((profile, evidence) -> analyzeProfile(profile, evidence, files, output));
+        candidates.profiles().forEach((profile, evidence) -> analyzeProfile(profile, evidence, files, output));
     }
 
-    private void analyzeProfile(String profile, Location evidence, List<ConfigFile> files, Output output) {
-        Map<String, SpringConfigParser.Setting> base = new LinkedHashMap<>();
-        Map<String, SpringConfigParser.Setting> overlay = new LinkedHashMap<>();
-        for (ConfigFile file : files) {
-            if (file.profile() != null && !file.profile().equals(profile)) {
-                continue;
-            }
-            if (!file.usable()) {
-                uncheckedProfile(output, "A relevant configuration file was unreadable or could not be parsed completely.", file.location());
-                return;
-            }
-            Map<String, SpringConfigParser.Setting> fileSettings = new LinkedHashMap<>();
-            for (var document : file.result().documents()) {
-                Activation activation = activation(document.items());
-                if (activation.profile() == null && activation.source() != null) {
-                    uncheckedProfile(output, "A relevant document has unresolved or unsupported profile activation.", location(activation.source()));
-                    return;
-                }
-                if (activation.profile() != null && !activation.profile().equals(profile)) {
-                    continue;
-                }
-                SpringConfigParser.Setting unsupported = loaderDirective(document.items(), file.profile() != null || activation.source() != null);
-                if (unsupported != null) {
-                    uncheckedProfile(output, "An external import or unsupported loading directive could affect these settings.", location(unsupported));
-                    return;
-                }
-                // Within a single file later applicable documents override earlier ones.
-                fileSettings.putAll(document.items());
-            }
-            Map<String, SpringConfigParser.Setting> bucket = file.profile() == null ? base : overlay;
-            fileSettings.forEach((name, value) -> bucket.merge(name, value, SpringConfigParser.Setting::agreeOrUnresolved));
-        }
-        base.putAll(overlay);
-        if (base.isEmpty()) {
-            uncheckedProfile(output, "No applicable settings were available for the supplied production profile.", evidence);
+    private void analyzeProfile(String profile, Location evidence, List<Source> files, Output output) {
+        var resolution = SpringProductionConfig.resolve(profile, evidence, files);
+        if (!resolution.usable()) {
+            uncheckedProfile(output, resolution.issue(), resolution.location());
             return;
         }
+        var base = resolution.settings();
         output.add(finding(Rule.PROFILE, FindingStatus.PASS, "A supported production candidate was assembled from supplied configuration.", evidence));
         actuator(base, evidence, output);
         flags(Rule.CONSOLE, base, evidence, output, "spring.h2.console.enabled");
@@ -181,34 +118,6 @@ public class SpringConfigurationAnalysisService {
                 output.add(notChecked(rule, "The effective production setting could not be checked from the supplied configuration.", location));
             }
         }
-    }
-
-    private Activation activation(Map<String, SpringConfigParser.Setting> settings) {
-        var modern = setting(settings, "spring.config.activate.on-profile");
-        var legacy = setting(settings, "spring.profiles");
-        if (modern != null && legacy != null) {
-            String value = simpleProfile(modern);
-            return new Activation(value != null && value.equals(simpleProfile(legacy)) ? value : null, modern);
-        }
-        var source = modern != null ? modern : legacy;
-        return new Activation(simpleProfile(source), source);
-    }
-
-    private SpringConfigParser.Setting loaderDirective(Map<String, SpringConfigParser.Setting> settings, boolean profileSpecific) {
-        for (var entry : settings.entrySet()) {
-            String name = entry.getKey();
-            int indexed = name.indexOf('[');
-            String base = indexed < 0 ? name : name.substring(0, indexed);
-            if (LOADER_KEYS.stream().anyMatch(loader -> base.equals(loader) || base.startsWith(loader + "."))
-                    || base.startsWith("spring.profiles.group.") || base.equals("spring.profiles.group")
-                    || (profileSpecific && base.equals(key(ACTIVE)))) {
-                var value = entry.getValue();
-                if (!value.known() || value.values().stream().anyMatch(item -> !item.isBlank())) {
-                    return value;
-                }
-            }
-        }
-        return null;
     }
 
     private void actuator(Map<String, SpringConfigParser.Setting> settings, Location evidence, Output output) {
@@ -416,36 +325,6 @@ public class SpringConfigurationAnalysisService {
         });
     }
 
-    private static SpringConfigParser.Setting setting(Map<String, SpringConfigParser.Setting> settings, String name) {
-        String property = key(name);
-        String indexedPrefix = property + "[";
-        String nestedPrefix = property + ".";
-        for (int separator = property.lastIndexOf('.'); separator >= 0; separator = property.lastIndexOf('.', separator - 1)) {
-            // A scalar/list at an ancestor isn't a supported nested configuration object.
-            var ancestor = settings.get(property.substring(0, separator));
-            if (ancestor != null) {
-                return SpringConfigParser.Setting.unresolvedAt(ancestor.path(), ancestor.line());
-            }
-        }
-        // Indexed lists and nested objects at scalar settings need framework-specific binding; don't guess their value.
-        for (var entry : settings.entrySet()) {
-            if (entry.getKey().startsWith(indexedPrefix)
-                    || (!"spring.profiles".equals(name) && entry.getKey().startsWith(nestedPrefix))) {
-                return SpringConfigParser.Setting.unresolvedAt(entry.getValue().path(), entry.getValue().line());
-            }
-        }
-        return settings.get(property);
-    }
-
-    private static boolean isProduction(String profile) {
-        return profile != null && PRODUCTION.contains(profile);
-    }
-
-    private static String simpleProfile(SpringConfigParser.Setting setting) {
-        String text = setting == null ? null : setting.text();
-        return text != null && SIMPLE_PROFILE.matcher(text.strip()).matches() ? text.strip() : null;
-    }
-
     private static String literal(SpringConfigParser.Setting setting) {
         String text = setting == null ? null : setting.text();
         return text == null ? null : text.strip().toLowerCase(Locale.ROOT);
@@ -461,10 +340,6 @@ public class SpringConfigurationAnalysisService {
             case "false", "no", "off", "0" -> false;
             default -> null;
         };
-    }
-
-    private static Location location(SpringConfigParser.Setting setting) {
-        return new Location(setting.path(), setting.line());
     }
 
     private static Finding finding(Rule rule, String status, String explanation, Location location) {
@@ -489,13 +364,6 @@ public class SpringConfigurationAnalysisService {
                 action, location.path(), location.line(), null, LIMITATIONS);
     }
 
-    private record Location(String path, Integer line) { }
-
-    private record ConfigFile(Location location, String profile, SpringConfigParser.Result result) {
-        boolean usable() { return result != null && result.usable(); }
-    }
-
-    private record Activation(String profile, SpringConfigParser.Setting source) { }
     private record EndpointDecision(boolean enabled, SpringConfigParser.Setting unknown) { }
 
     private static final class Output {

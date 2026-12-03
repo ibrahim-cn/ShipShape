@@ -1,6 +1,8 @@
 package com.shipshape.backend.service;
 
+import com.shipshape.backend.dto.FileAnalysisStatus;
 import com.shipshape.backend.dto.Finding;
+import com.shipshape.backend.dto.ProjectAnalyzerFileResult;
 import com.shipshape.backend.dto.ProjectContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -248,6 +250,75 @@ class HealthReliabilityAnalysisServiceTest {
         assertTrue(has(findings, "HEALTH_RELIABILITY.LIMIT", "NOT_CHECKED", "application-prod.properties"));
         assertTrue(findings.stream().noneMatch(finding -> "PASS".equals(finding.getStatus())));
         assertSafe(findings);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "cpus: 1024.0000000000000000|PASS",
+            "cpus: 1024.0000000000000001|WARNING",
+            "cpus: 0.50000000000000001, deploy: {resources: {limits: {cpus: 0.5}}}|WARNING",
+            "mem_limit: 9223372036854775807.0|PASS",
+            "mem_limit: 9223372036854775808.0|WARNING"
+    })
+    void resourceBoundariesUseTheExactYamlDecimal(String declaration, String status) {
+        var findings = analyze(List.of(text("compose.yml", "services:\n  api: {" + declaration + "}\n")), "decimal-limits");
+        var finding = findings.stream().filter(item -> "RELIABILITY-003".equals(item.getRuleId())).findFirst().orElseThrow();
+        assertEquals(status, finding.getStatus());
+        assertEquals("compose.yml", finding.getFilePath());
+        assertEquals(2, finding.getLineNumber());
+    }
+
+    @Test
+    void profileDocumentsRemainIndependentAndSameRankConflictsAreUnresolved() {
+        MultipartFile properties = text("application.properties", """
+                spring.config.activate.on-profile=prod
+                management.endpoints.web.exposure.include=health
+                #---
+                spring.config.activate.on-profile=production
+                management.endpoints.web.exposure.include=env
+                """);
+        MultipartFile yaml = text("application.yml", """
+                spring.config.activate.on-profile: production
+                management.endpoints.web.exposure.include: info
+                """);
+        for (var files : List.of(List.of(properties, yaml), List.of(yaml, properties))) {
+            var findings = analyze(files, "profile-documents").stream()
+                    .filter(item -> "HEALTH-001".equals(item.getRuleId())).toList();
+            assertEquals(2, findings.size());
+            assertEquals(List.of("PASS", "NOT_CHECKED"), findings.stream().map(Finding::getStatus).toList());
+            assertEquals(List.of("application.properties", "application.yml"), findings.stream().map(Finding::getFilePath).toList());
+            assertEquals(List.of(2, 2), findings.stream().map(Finding::getLineNumber).toList());
+        }
+    }
+
+    @Test
+    void fileDeclarationAndTokenCapsPreserveInventoryAttribution() {
+        String prefix = "FROM a:1\nHEALTHCHECK ";
+        String options = "--interval=30s --timeout=5s CMD ";
+        String atCharCap = options + "p".repeat(4096 - options.length());
+        String atTokenCap = options + "x ".repeat(124) + "x";
+        String valid = prefix + options + "probe\n#";
+        List<MultipartFile> files = List.of(
+                text("char-cap/Dockerfile", prefix + atCharCap),
+                text("char-over/Dockerfile", prefix + atCharCap + "p"),
+                text("token-cap/Dockerfile", prefix + atTokenCap),
+                text("token-over/Dockerfile", prefix + atTokenCap + " x"),
+                text("file-cap/Dockerfile", valid + "x".repeat(100_000 - valid.length())),
+                text("file-over/Dockerfile", valid + "x".repeat(100_001 - valid.length())),
+                text("parse/compose.yml", "services: ["),
+                text("file-over/compose.yml", "#" + "x".repeat(200_000))
+        );
+        var assessment = service.evaluate(input.buildContext(files, "inventory"));
+        for (var folder : List.of("char-cap", "token-cap", "file-cap")) {
+            String path = folder + "/Dockerfile";
+            assertTrue(has(assessment.findings(), "RELIABILITY-001", "PASS", path));
+            assertTrue(assessment.files().contains(new ProjectAnalyzerFileResult(path, FileAnalysisStatus.ANALYZED)));
+        }
+        for (var path : List.of("char-over/Dockerfile", "token-over/Dockerfile", "file-over/Dockerfile", "file-over/compose.yml")) {
+            assertTrue(has(assessment.findings(), "HEALTH_RELIABILITY.LIMIT", "NOT_CHECKED", path));
+            assertTrue(assessment.files().contains(new ProjectAnalyzerFileResult(path, FileAnalysisStatus.NOT_ANALYZED)));
+        }
+        assertTrue(assessment.files().contains(new ProjectAnalyzerFileResult("parse/compose.yml", FileAnalysisStatus.PARSE_ERROR)));
     }
 
     private List<Finding> fixture(String name, List<String> paths) throws Exception {

@@ -7,6 +7,7 @@ import com.shipshape.backend.dto.FindingStatus;
 import org.springframework.stereotype.Service;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.AbstractConstruct;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.nodes.MappingNode;
 import org.yaml.snakeyaml.nodes.Node;
@@ -16,6 +17,7 @@ import org.yaml.snakeyaml.nodes.Tag;
 
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -136,23 +138,26 @@ public class ComposeAnalysisService {
             return new HealthReliabilityView(false, false, true, List.of());
         }
         try {
-            ParsedCompose parsed = parse(content);
+            ParsedCompose parsed = parse(content, true);
             Map<String, Object> services = extractServices(parsed.root());
             if (parsed.documentCount() != 1 || services == null) {
                 return new HealthReliabilityView(false, true, false, List.of());
             }
 
+            if (services.size() > MAX_RELIABILITY_SERVICES) {
+                return new HealthReliabilityView(false, false, true, List.of());
+            }
             Map<String, HealthcheckState> states = new LinkedHashMap<>();
             for (Map.Entry<String, Object> entry : services.entrySet()) {
                 Map<String, Object> service = stringKeyedMap(entry.getValue());
+                if (service != null && tooManyDependencies(service)) {
+                    return new HealthReliabilityView(false, false, true, List.of());
+                }
                 states.put(entry.getKey(), service == null ? HealthcheckState.UNKNOWN : healthcheckState(service));
             }
 
             List<ServiceReliability> result = new ArrayList<>();
             for (Map.Entry<String, Object> entry : services.entrySet()) {
-                if (result.size() >= MAX_RELIABILITY_SERVICES) {
-                    return new HealthReliabilityView(true, false, true, List.copyOf(result));
-                }
                 String rawService = entry.getKey();
                 String serviceIdentifier = serviceIdentifier(rawService);
                 Integer serviceLine = line(parsed.lines(), servicePath(rawService));
@@ -171,14 +176,11 @@ public class ComposeAnalysisService {
                     ));
                     continue;
                 }
-                if (tooManyDependencies(service)) {
-                    return new HealthReliabilityView(true, false, true, List.copyOf(result));
-                }
                 result.add(new ServiceReliability(
                         serviceIdentifier,
                         serviceLine,
                         new HealthcheckReliability(
-                                healthcheckState(service),
+                                states.get(rawService),
                                 healthcheckLine,
                                 healthcheckOptions(service)
                         ),
@@ -200,12 +202,8 @@ public class ComposeAnalysisService {
         if (healthcheck == null) {
             return HealthcheckState.UNKNOWN;
         }
-        Object rawDisable = healthcheck.get("disable");
-        if (rawDisable != null) {
-            if (containsVariable(text(rawDisable))) {
-                return HealthcheckState.UNKNOWN;
-            }
-            Boolean disabled = booleanValue(rawDisable);
+        if (healthcheck.containsKey("disable")) {
+            Boolean disabled = booleanValue(healthcheck.get("disable"));
             if (disabled == null) {
                 return HealthcheckState.UNKNOWN;
             }
@@ -214,18 +212,26 @@ public class ComposeAnalysisService {
             }
         }
         Object rawTest = healthcheck.get("test");
-        if (rawTest == null || isNoneTest(rawTest, text(rawTest))) {
-            return rawTest == null ? HealthcheckState.MISSING : HealthcheckState.DISABLED;
+        if (rawTest == null) {
+            return healthcheck.containsKey("test") ? HealthcheckState.UNKNOWN : HealthcheckState.MISSING;
         }
-        String scalarTest = text(rawTest);
-        if (containsVariable(scalarTest) || (rawTest instanceof List<?> values && containsVariable(values))) {
-            return HealthcheckState.UNKNOWN;
+        if (isNoneTest(rawTest, text(rawTest))) {
+            return HealthcheckState.DISABLED;
         }
         if (rawTest instanceof List<?> testList) {
-            return validCommandTest(testList) ? HealthcheckState.USABLE : HealthcheckState.MISSING;
+            if (testList.size() < 2 || !(testList.get(0) instanceof String form)
+                    || !(form.equals("CMD") || form.equals("CMD-SHELL") && testList.size() == 2)) {
+                return HealthcheckState.UNKNOWN;
+            }
+            for (int i = 1; i < testList.size(); i++) {
+                if (!(testList.get(i) instanceof String arg) || i == 1 && arg.isBlank() || hasInterpolation(arg)) {
+                    return HealthcheckState.UNKNOWN;
+                }
+            }
+            return HealthcheckState.USABLE;
         }
-        if (scalarTest != null && !scalarTest.isBlank()) {
-            return isSupportedStringTest(scalarTest) ? HealthcheckState.USABLE : HealthcheckState.UNKNOWN;
+        if (rawTest instanceof String test && !test.isBlank() && !hasInterpolation(test)) {
+            return HealthcheckState.USABLE;
         }
         return HealthcheckState.UNKNOWN;
     }
@@ -238,40 +244,33 @@ public class ComposeAnalysisService {
         Map<String, String> options = new LinkedHashMap<>();
         for (String key : List.of("interval", "timeout", "start_period", "start_interval", "retries")) {
             if (healthcheck.containsKey(key)) {
-                String value = text(healthcheck.get(key));
-                options.put(key, value == null ? "" : value);
+                options.put(key, reliabilityScalar(healthcheck.get(key)));
             }
         }
-        return Map.copyOf(options);
+        return Collections.unmodifiableMap(options);
     }
 
     private List<DependencyReliability> dependencies(Map<String, Object> service, String rawService,
                                                      Map<String, Integer> lines,
                                                      Map<String, HealthcheckState> states) {
         Object rawDependsOn = service.get("depends_on");
-        if (rawDependsOn == null) {
+        if (!service.containsKey("depends_on")) {
             return List.of();
         }
         String basePath = servicePath(rawService) + ".depends_on";
         List<DependencyReliability> result = new ArrayList<>();
         if (rawDependsOn instanceof List<?> list) {
             for (int index = 0; index < list.size() && result.size() < MAX_RELIABILITY_DEPENDENCIES; index++) {
-                String target = text(list.get(index));
-                if (target == null || target.isBlank()) {
-                    result.add(new DependencyReliability("unknown", null, null, true, true,
-                            HealthcheckState.UNKNOWN, line(lines, basePath + "[" + index + "]")));
-                    continue;
-                }
-                result.add(new DependencyReliability(serviceIdentifier(target), "service_started", null, true, false,
-                        stateFor(states, target), line(lines, basePath + "[" + index + "]")));
+                String target = list.get(index) instanceof String name ? name : null;
+                result.add(dependency(target, "service_started", false, states,
+                        line(lines, basePath + "[" + index + "]")));
             }
             return List.copyOf(result);
         }
         if (rawDependsOn instanceof Map<?, ?> rawMap) {
             Map<String, Object> dependsOn = stringKeyedMap(rawMap);
             if (dependsOn == null) {
-                return List.of(new DependencyReliability("unknown", null, null, false, true,
-                        HealthcheckState.UNKNOWN, line(lines, basePath)));
+                return List.of(dependency(null, null, true, states, line(lines, basePath)));
             }
             for (Map.Entry<String, Object> entry : dependsOn.entrySet()) {
                 if (result.size() >= MAX_RELIABILITY_DEPENDENCIES) {
@@ -280,38 +279,28 @@ public class ComposeAnalysisService {
                 String target = entry.getKey();
                 Object rawValue = entry.getValue();
                 String condition = null;
-                Boolean required = null;
-                boolean malformed = target.isBlank();
-                if (rawValue instanceof Map<?, ?> rawDependency) {
-                    Map<String, Object> dependency = stringKeyedMap(rawDependency);
-                    if (dependency == null) {
-                        malformed = true;
-                    } else {
-                        Object rawCondition = dependency.get("condition");
-                        if (rawCondition != null) {
-                            condition = text(rawCondition);
-                            malformed |= condition == null;
-                        }
-                        Object rawRequired = dependency.get("required");
-                        if (rawRequired != null) {
-                            required = booleanValue(rawRequired);
-                            malformed |= required == null;
-                        }
-                    }
-                } else if (rawValue != null) {
-                    malformed = true;
+                var options = stringKeyedMap(rawValue);
+                boolean malformed = options == null;
+                if (options != null) {
+                    condition = options.get("condition") instanceof String value ? value.strip() : null;
+                    malformed = options.containsKey("condition") && condition == null
+                            || options.containsKey("required") && booleanValue(options.get("required")) == null;
                 }
-                result.add(new DependencyReliability(serviceIdentifier(target), condition, required, false, malformed,
-                        stateFor(states, target), line(lines, basePath + "." + target)));
+                result.add(dependency(target, condition, malformed, states, line(lines, basePath + "." + target)));
             }
             return List.copyOf(result);
         }
-        return List.of(new DependencyReliability("unknown", null, null, false, true,
-                HealthcheckState.UNKNOWN, line(lines, basePath)));
+        return List.of(dependency(null, null, true, states, line(lines, basePath)));
     }
 
-    private HealthcheckState stateFor(Map<String, HealthcheckState> states, String target) {
-        return states.getOrDefault(target, HealthcheckState.ABSENT);
+    private DependencyReliability dependency(String target, String condition, boolean malformed,
+                                              Map<String, HealthcheckState> states, Integer line) {
+        // A sanitized expression still discloses its fallback. Only publish literal service identifiers.
+        if (target == null || target.isBlank() || target.indexOf('$') >= 0) {
+            return new DependencyReliability("unknown", null, true, HealthcheckState.UNKNOWN, line);
+        }
+        return new DependencyReliability(serviceIdentifier(target), condition, malformed,
+                states.getOrDefault(target, HealthcheckState.ABSENT), line);
     }
 
     private boolean tooManyDependencies(Map<String, Object> service) {
@@ -325,26 +314,26 @@ public class ComposeAnalysisService {
         Map<String, String> limits = new LinkedHashMap<>();
         boolean malformed = false;
         Object rawDeploy = service.get("deploy");
-        if (rawDeploy != null) {
+        if (service.containsKey("deploy")) {
             Map<String, Object> deploy = stringKeyedMap(rawDeploy);
             if (deploy == null) {
                 malformed = true;
             } else {
                 Object rawResources = deploy.get("resources");
-                if (rawResources != null) {
+                if (deploy.containsKey("resources")) {
                     Map<String, Object> resources = stringKeyedMap(rawResources);
                     if (resources == null) {
                         malformed = true;
                     } else {
                         Object rawLimits = resources.get("limits");
-                        if (rawLimits != null) {
+                        if (resources.containsKey("limits")) {
                             Map<String, Object> limitMap = stringKeyedMap(rawLimits);
                             if (limitMap == null) {
                                 malformed = true;
                             } else {
                                 for (String key : List.of("cpus", "memory", "pids")) {
                                     if (limitMap.containsKey(key)) {
-                                        limits.put("deploy." + key, textOrEmpty(limitMap.get(key)));
+                                        limits.put("deploy." + key, reliabilityScalar(limitMap.get(key)));
                                     }
                                 }
                             }
@@ -355,19 +344,38 @@ public class ComposeAnalysisService {
         }
         for (String key : List.of("mem_limit", "cpus", "pids_limit")) {
             if (service.containsKey(key)) {
-                limits.put("service." + key, textOrEmpty(service.get(key)));
+                limits.put("service." + key, reliabilityScalar(service.get(key)));
             }
         }
         Integer limitLine = line(lines, servicePath(rawService) + ".deploy.resources.limits");
         if (limitLine == null) {
             limitLine = line(lines, servicePath(rawService));
         }
-        return new ResourceReliability(Map.copyOf(limits), limitLine, malformed);
+        return new ResourceReliability(Collections.unmodifiableMap(limits), limitLine, malformed);
     }
 
-    private String textOrEmpty(Object value) {
-        String text = text(value);
-        return text == null ? "" : text;
+    private String reliabilityScalar(Object value) {
+        if (value instanceof DecimalLiteral number) {
+            return number.value().replace("_", "");
+        }
+        return value instanceof String || value instanceof Number ? text(value) : null;
+    }
+
+    private record DecimalLiteral(String value) { }
+
+    static boolean hasInterpolation(String value) {
+        for (int i = 0; i + 1 < value.length(); i++) {
+            if (value.charAt(i) != '$') {
+                continue;
+            }
+            char next = value.charAt(i + 1);
+            if (next == '$') {
+                i++;
+            } else if (next == '{' || next == '_' || next >= 'a' && next <= 'z' || next >= 'A' && next <= 'Z') {
+                return true;
+            }
+        }
+        return false;
     }
 
     record HealthReliabilityView(boolean readable, boolean incomplete, boolean limited,
@@ -381,8 +389,8 @@ public class ComposeAnalysisService {
     record HealthcheckReliability(HealthcheckState state, Integer line, Map<String, String> options) {
     }
 
-    record DependencyReliability(String target, String condition, Boolean required, boolean shorthand,
-                                 boolean malformed, HealthcheckState targetHealth, Integer line) {
+    record DependencyReliability(String target, String condition, boolean malformed,
+                                 HealthcheckState targetHealth, Integer line) {
     }
 
     record ResourceReliability(Map<String, String> limits, Integer line, boolean malformed) {
@@ -1240,6 +1248,10 @@ public class ComposeAnalysisService {
     }
 
     private ParsedCompose parse(String content) {
+        return parse(content, false);
+    }
+
+    private ParsedCompose parse(String content, boolean exactDecimals) {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         options.setAllowRecursiveKeys(false);
@@ -1269,9 +1281,22 @@ public class ComposeAnalysisService {
         }
 
         Object root = nodes.size() == 1
-                ? new Yaml(new SafeConstructor(options)).load(content)
+                ? new Yaml(exactDecimals ? new ReliabilityYamlConstructor(options) : new SafeConstructor(options)).load(content)
                 : null;
         return new ParsedCompose(nodes.size(), root, lines);
+    }
+
+    private static final class ReliabilityYamlConstructor extends SafeConstructor {
+        ReliabilityYamlConstructor(LoaderOptions options) {
+            super(options);
+            // Keep the spelling of numeric limits instead of rounding them to double before validation.
+            yamlConstructors.put(Tag.FLOAT, new AbstractConstruct() {
+                @Override
+                public Object construct(Node node) {
+                    return new DecimalLiteral(constructScalar((ScalarNode) node));
+                }
+            });
+        }
     }
 
     private void walk(Node node, String path, Map<String, Integer> lines,
@@ -1416,7 +1441,7 @@ public class ComposeAnalysisService {
     }
 
     private String serviceIdentifier(String name) {
-        String sanitized = name == null ? "unknown" : name.replaceAll("[^A-Za-z0-9_.-]", "_");
+        String sanitized = name == null || name.indexOf('$') >= 0 ? "unknown" : name.replaceAll("[^A-Za-z0-9_.-]", "_");
         if (sanitized.length() > 80) {
             sanitized = sanitized.substring(0, 80);
         }

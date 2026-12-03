@@ -1,0 +1,16 @@
+{
+  "artifact": "backend-0.0.1-SNAPSHOT.jar",
+  "bytes": 22676469,
+  "sha256": "c36e89290dc2a8e679a4fd0728e71ba1b7ac6b4865e33a9917d1b8c3c85a5b05",
+  "start_class": "com.shipshape.backend.BackendApplication",
+  "verified_classes": [
+    "ComposeAnalysisService",
+    "DockerfileAnalysisService",
+    "HealthReliabilityAnalysisService",
+    "HealthReliabilityProjectAnalyzer",
+    "ProjectAnalysisService",
+    "ProjectAnalyzer",
+    "SpringConfigurationAnalysisService",
+    "SpringProductionConfig"
+  ]
+}

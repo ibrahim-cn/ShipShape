@@ -19,6 +19,9 @@ import java.util.regex.Pattern;
 public class DockerfileAnalysisService {
 
     static final int MAX_CONTENT_LENGTH = 100_000;
+    private static final int MAX_HEALTHCHECK_CHARS = 4_096;
+    private static final int MAX_HEALTHCHECK_TOKENS = 128;
+    private static final Set<String> HEALTHCHECK_FLAGS = Set.of("interval", "timeout", "start-period", "start-interval", "retries");
     private static final String CATEGORY = "DOCKERFILE";
     private static final String BASE_LIMITATION =
             "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.";
@@ -162,9 +165,6 @@ public class DockerfileAnalysisService {
         if (content.length() > MAX_CONTENT_LENGTH) {
             return new HealthcheckOptions(false, true, false, false, false, null, Map.of());
         }
-        if (content.length() > 4_096) {
-            return new HealthcheckOptions(false, false, false, false, false, null, Map.of());
-        }
         try {
             List<Stage> chain = stageChain(parseStages(parseInstructions(content)));
             if (chain.isEmpty()) {
@@ -181,12 +181,12 @@ public class DockerfileAnalysisService {
             if ("NONE".equalsIgnoreCase(arguments)) {
                 return new HealthcheckOptions(true, false, true, true, false, healthcheck.lineNumber(), Map.of());
             }
-            if (arguments.length() > 4_096) {
-                return new HealthcheckOptions(false, false, false, false, false, healthcheck.lineNumber(), Map.of());
+            if (arguments.length() > MAX_HEALTHCHECK_CHARS) {
+                return new HealthcheckOptions(false, true, true, false, false, healthcheck.lineNumber(), Map.of());
             }
-            String[] tokens = arguments.split("\\s+");
-            if (tokens.length > 128) {
-                return new HealthcheckOptions(false, false, false, false, false, healthcheck.lineNumber(), Map.of());
+            String[] tokens = arguments.split("\\s+", MAX_HEALTHCHECK_TOKENS + 1);
+            if (tokens.length > MAX_HEALTHCHECK_TOKENS) {
+                return new HealthcheckOptions(false, true, true, false, false, healthcheck.lineNumber(), Map.of());
             }
             Map<String, String> options = new java.util.LinkedHashMap<>();
             int index = 0;
@@ -198,19 +198,17 @@ public class DockerfileAnalysisService {
                 }
                 String name = tokens[index].substring(2, separator).toLowerCase(Locale.ROOT);
                 String value = tokens[index].substring(separator + 1);
-                if (!Set.of("interval", "timeout", "start-period", "start-interval", "retries").contains(name)
-                        || value.length() > 128) {
+                if (!HEALTHCHECK_FLAGS.contains(name)) {
                     return new HealthcheckOptions(false, false, false, false, false,
                             healthcheck.lineNumber(), Map.of());
+                }
+                if (value.length() > 128) {
+                    return new HealthcheckOptions(false, true, true, false, false, healthcheck.lineNumber(), Map.of());
                 }
                 options.put(name.replace('-', '_'), value);
                 index++;
             }
-            if (index >= tokens.length || !"CMD".equalsIgnoreCase(tokens[index])) {
-                return new HealthcheckOptions(true, false, true, false, false,
-                        healthcheck.lineNumber(), Map.copyOf(options));
-            }
-            return new HealthcheckOptions(true, false, true, false, index + 1 < tokens.length,
+            return new HealthcheckOptions(true, false, true, false, hasHealthcheckCommand(arguments, leadingFlags(arguments).end()),
                     healthcheck.lineNumber(), Map.copyOf(options));
         } catch (RuntimeException ex) {
             return new HealthcheckOptions(false, false, false, false, false, null, Map.of());
@@ -219,6 +217,30 @@ public class DockerfileAnalysisService {
 
     record HealthcheckOptions(boolean readable, boolean limited, boolean declared, boolean disabled,
                               boolean hasTest, Integer line, Map<String, String> options) {
+    }
+
+    private boolean hasHealthcheckCommand(String arguments, int start) {
+        int end = start;
+        while (end < arguments.length() && !Character.isWhitespace(arguments.charAt(end))) {
+            end++;
+        }
+        if (!"CMD".equalsIgnoreCase(arguments.substring(start, end))) {
+            return false;
+        }
+        String command = arguments.substring(end).strip();
+        if (command.isEmpty()) {
+            return false;
+        }
+        if (command.startsWith("[")) {
+            var array = parseJsonOperands(command);
+            if (array != null) {
+                return !array.isEmpty() && !array.get(0).isBlank();
+            }
+            // Keep the shell test form with separate '[' and ']' tokens.
+            return command.length() > 3 && Character.isWhitespace(command.charAt(1))
+                    && command.endsWith("]") && Character.isWhitespace(command.charAt(command.length() - 2));
+        }
+        return true;
     }
 
     private void validateContent(String content) {
@@ -782,22 +804,7 @@ public class DockerfileAnalysisService {
             );
         }
 
-        String[] tokens = arguments.isEmpty() ? new String[0] : arguments.split("\\s+");
-        int commandIndex = 0;
-        while (commandIndex < tokens.length && tokens[commandIndex].startsWith("--")) {
-            commandIndex++;
-        }
-
-        if (commandIndex < tokens.length && "CMD".equalsIgnoreCase(tokens[commandIndex])) {
-            if (commandIndex + 1 >= tokens.length) {
-                return finding(
-                        "DOCKER-008", "Health Check", FindingStatus.WARNING, FindingSeverity.LOW,
-                        "A HEALTHCHECK CMD instruction was found without a test command.",
-                        "Provide a command after HEALTHCHECK CMD or use HEALTHCHECK NONE explicitly.",
-                        filePath, healthcheck, null,
-                        "An empty health check command is not treated as an effective health check."
-                );
-            }
+        if (hasHealthcheckCommand(arguments, leadingFlags(arguments).end())) {
             return finding(
                     "DOCKER-008", "Health Check", FindingStatus.PASS, FindingSeverity.INFO,
                     "An explicit HEALTHCHECK CMD was found in the final stage chain.",
@@ -809,7 +816,7 @@ public class DockerfileAnalysisService {
 
         return finding(
                 "DOCKER-008", "Health Check", FindingStatus.WARNING, FindingSeverity.LOW,
-                "The HEALTHCHECK instruction has an unrecognized form.",
+                "The HEALTHCHECK instruction has an empty test command or an unrecognized form.",
                 "Use HEALTHCHECK CMD ... or HEALTHCHECK NONE.",
                 filePath, healthcheck, null,
                 "Health command arguments are not returned in evidence."
@@ -1072,6 +1079,9 @@ public class DockerfileAnalysisService {
             return null;
         }
         String inner = value.substring(1, value.length() - 1);
+        if (inner.isBlank()) {
+            return List.of();
+        }
         List<String> operands = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean quoted = false;

@@ -103,6 +103,8 @@ The analyzer recognizes `$VAR` and `${VAR}` references, zero-padded numeric root
 
 Select `Dockerfile`, `compose.yml`, and `application-prod.properties` from the [corrected fixture](backend/src/test/resources/health-reliability/corrected/). Set the properties file's relative path to `src/main/resources/application-prod.properties`, then select **Analyze Project**. The recorded run retained the path in the inventory and returned `HEALTH_RELIABILITY=PASS` with incomplete overall coverage.
 
+Health and reliability checks evaluate supplied production-profile candidates independently and report unresolved timing, dependency, and resource settings as `NOT_CHECKED`. The [Hardening 05 evidence](evidence/hardening-05/) records the fixture and browser results.
+
 Blank or oversized Dockerfiles are reported as `DOCKERFILE.EMPTY` or `DOCKERFILE.LIMIT` and marked `PARSE_ERROR` in the inventory. The standalone Dockerfile endpoint keeps its HTTP 400 validation for those inputs.
 
 ## Screenshots

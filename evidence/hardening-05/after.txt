@@ -1,0 +1,63 @@
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -----------------------< com.shipshape:backend >------------------------
+[INFO] Building  0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.5.0:resources (default-resources) @ backend ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO]
+[INFO] --- compiler:3.15.0:compile (default-compile) @ backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO]
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ backend ---
+[INFO] Copying 114 resources from src/test/resources to target/test-classes
+[INFO]
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 40 source files with javac [debug parameters release 17] to target/test-classes
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+02:18:26.397 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.shipshape.backend.integration.HealthReliabilityIntegrationTest]: HealthReliabilityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+02:18:26.450 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+02:18:26.482 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.shipshape.backend.integration.HealthReliabilityIntegrationTest]: HealthReliabilityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+02:18:26.483 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T02:18:26.611+03:00  INFO 16173 --- [backend] [           main] c.s.b.i.HealthReliabilityIntegrationTest : Starting HealthReliabilityIntegrationTest using Java 17.0.12 with PID 16173 (started by <local user> in <worktree>/backend)
+2026-12-04T02:18:26.612+03:00  INFO 16173 --- [backend] [           main] c.s.b.i.HealthReliabilityIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T02:18:27.132+03:00  INFO 16173 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T02:18:27.132+03:00  INFO 16173 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T02:18:27.133+03:00  INFO 16173 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-04T02:18:27.143+03:00  INFO 16173 --- [backend] [           main] c.s.b.i.HealthReliabilityIntegrationTest : Started HealthReliabilityIntegrationTest in 0.637 seconds (process running for 1.11)
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.264 s -- in com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+[INFO] Running com.shipshape.backend.service.HealthReliabilityHardeningTest
+[INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.096 s -- in com.shipshape.backend.service.HealthReliabilityHardeningTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 58, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.694 s
+[INFO] Finished at: 2026-12-04T02:18:27+03:00
+[INFO] ------------------------------------------------------------------------

@@ -1,0 +1,58 @@
+{
+  "risky": {
+    "http": 200,
+    "health_status": "WARNING",
+    "health_finding_count": 13,
+    "module_count": 10,
+    "finding_count": 78,
+    "inventory": {
+      "application-prod.yml": "ANALYZED",
+      "compose.yml": "ANALYZED",
+      "Dockerfile": "ANALYZED"
+    },
+    "health_incomplete": true,
+    "coverage_complete": false
+  },
+  "corrected": {
+    "http": 200,
+    "health_status": "PASS",
+    "health_finding_count": 10,
+    "module_count": 10,
+    "finding_count": 64,
+    "inventory": {
+      "application-prod.properties": "ANALYZED",
+      "compose.yml": "ANALYZED",
+      "Dockerfile": "ANALYZED"
+    },
+    "health_incomplete": false,
+    "coverage_complete": false
+  },
+  "regression": {
+    "http": 200,
+    "health_status": "NOT_CHECKED",
+    "health_finding_count": 10,
+    "module_count": 10,
+    "finding_count": 44,
+    "inventory": {
+      "dev/application-dev.properties": "ANALYZED",
+      "imported/application-prod.yaml": "ANALYZED",
+      "container/compose.yml": "PARSE_ERROR",
+      "container/Dockerfile": "ANALYZED"
+    },
+    "health_incomplete": true,
+    "coverage_complete": false
+  },
+  "standalone_empty_exec": {
+    "http": 200,
+    "DOCKER-008": "WARNING",
+    "line": 2
+  },
+  "standalone_blank": {
+    "http": 400
+  },
+  "dependency_redaction": {
+    "http": 200,
+    "RELIABILITY-002": "NOT_CHECKED",
+    "marker_absent": true
+  }
+}

@@ -1,0 +1,18 @@
+Pre-existing worktrees: 12 unchanged (HEAD and porcelain status).
+Total worktrees: 13, including the isolated implementation worktree.
+  feature/task-05-environment-analysis: 59bb5e7444fc0acff1840dbc5f32f5a1404276d3
+  fix/analyzer-isolation: 0d9602e7ce543ee50738baaaa15117f7bf0fd32c
+  main: 6e7d19d408e990e2dbc26db929d64b7a34ccfc97
+  fix/ssrf-dns-rebinding: 66d0d77840965d6732b98c32bb6c31ab79bb22ba
+  feature/task-06-ignore-file-analysis: 42d66254900e62f01c5db7af589dccedca44a7cc
+  feature/task-07-spring-config-analysis: ca280fd92e637c0076f03cf02bda67de7f826209
+  feature/task-08-dependency-analysis: 69a799b4f51b5220479660205a2c70f7f34f2227
+  feature/task-09-health-reliability-analysis: 67020ef60064aa12cdb002d3b68c447fc9d37b73
+  fix/timeout-resource-limits: c8962849c5ccf5a20bb53b99ebb8169aaae97efa
+  feature/week-07-system-integration: 16a3069a348d74349304d41c0d4f4d36efec8280
+  feature/week-08-professional-portfolio: 4ec45c64ee150b7c37f9bd610e301d3af60d29ba
+  fix/dockerfile-analysis: 6e7d19d408e990e2dbc26db929d64b7a34ccfc97
+Task 5: all 92 pending paths, modes and SHA-256 hashes match their checkpoints.
+Expanded status: 4 modified, 88 untracked. Default status groups two PDFs into one entry.
+Implementation HEAD, local main, and origin/main tracking ref: 6e7d19d408e990e2dbc26db929d64b7a34ccfc97.
+No Hardening 05 changes staged or committed.
