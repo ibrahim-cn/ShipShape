@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-@Component
+@Component("DOCKERFILE")
 public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
     private static final String CATEGORY = "DOCKERFILE";
     private static final List<String> LIMITATION = List.of(

@@ -1,5 +1,6 @@
 package com.shipshape.backend.controller;
 
+import com.shipshape.backend.service.ProjectUploadLease;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,11 +43,11 @@ public class MultipartAdmissionFilter extends OncePerRequestFilter {
             response.getWriter().write("{\"error\":\"Project upload capacity exceeded\"}");
             return;
         }
-        try {
+        try (var lease = new ProjectUploadLease(uploads::release)) {
+            request.setAttribute(ProjectUploadLease.ATTRIBUTE, lease);
             chain.doFilter(request, response);
         } finally {
-            // Synchronous MVC analysis and its multipart part cleanup both finish inside the chain.
-            uploads.release();
+            request.removeAttribute(ProjectUploadLease.ATTRIBUTE);
         }
     }
 }

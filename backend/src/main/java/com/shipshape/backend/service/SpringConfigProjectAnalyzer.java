@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("SPRING_CONFIG")
 public class SpringConfigProjectAnalyzer implements ProjectAnalyzer {
     private final SpringConfigurationAnalysisService configuration;
 

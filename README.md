@@ -74,6 +74,8 @@ The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If
 
 Each website check has one **10-second** deadline through the final response headers, including DNS and redirects. The checker keeps GET semantics and closes the connection without draining the body. `shipshape.limits.website-concurrency` defaults to **4** active checks and `shipshape.limits.multipart-concurrency` to **2** active uploads, with independent admission and JSON HTTP `503` on saturation. These are conservative starting points for a low-resource deployment: they bound concurrent DNS/socket work and limit simultaneous temporary files and CPU-heavy project analyses. Tune them against the instance's CPU, memory and temporary storage.
 
+Project Analysis defaults to **4 analyzer workers and a queue of 4** (`shipshape.limits.analyzer-concurrency`), **2,000 ms per module** (`shipshape.limits.analyzer-timeout-ms`, including queue time), and **10,000 ms for analysis after reading the input** (`shipshape.limits.project-analysis-timeout-ms`). A failed module yields a sanitized `ERROR`; a timed-out, cancelled, or unavailable module is `NOT_CHECKED`. Completed findings remain visible. An upload slot stays held through servlet cleanup and until any of its still-running workers exit.
+
 ## Usage examples
 
 ### Website Check
@@ -136,7 +138,7 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 ## Known limitations
 
 - Static analysis does not build images or execute uploaded files, health commands, or deployments. It cannot resolve runtime configuration or guarantee production readiness. Dependency checks use supported manifests and lockfiles; they do not perform vulnerability analysis.
-- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. A native resolver may keep its bounded worker slot until it returns even after the caller has timed out. Production egress controls and load behavior are unverified. The upload limits bound input and concurrency; analyzers do not have individual deadlines.
+- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Production egress and load behavior remain unverified.
 - ZIP and GitHub repository intake, CI/CD analysis, vulnerability analysis, and AWS deployment are not implemented. `CI_CD` and `VULNERABILITIES` are reported as `NOT_CHECKED`.
 
 ## Future improvements

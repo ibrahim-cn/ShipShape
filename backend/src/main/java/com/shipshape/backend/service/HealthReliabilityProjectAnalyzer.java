@@ -12,7 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("HEALTH_RELIABILITY")
 public class HealthReliabilityProjectAnalyzer implements ProjectAnalyzer {
     private static final String CATEGORY = "HEALTH_RELIABILITY";
 

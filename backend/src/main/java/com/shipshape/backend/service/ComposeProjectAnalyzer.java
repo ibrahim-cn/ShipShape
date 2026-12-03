@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-@Component
+@Component("COMPOSE")
 public class ComposeProjectAnalyzer implements ProjectAnalyzer {
     private static final String CATEGORY = "COMPOSE";
     private static final List<String> LIMITATION = List.of(

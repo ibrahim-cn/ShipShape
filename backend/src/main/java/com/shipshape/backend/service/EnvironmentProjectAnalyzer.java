@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("ENVIRONMENT")
 public class EnvironmentProjectAnalyzer implements ProjectAnalyzer {
     private static final Set<String> INCOMPLETE_RULES = Set.of(
             "ENVIRONMENT.ERROR", "ENVIRONMENT.LIMIT", "ENVIRONMENT.PARSE_ERROR", "ENVIRONMENT.NOT_CHECKED"

@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("SECRETS")
 public class SecretProjectAnalyzer implements ProjectAnalyzer {
     private static final Set<String> INCOMPLETE_RULES = Set.of("SECRET.ERROR", "SECRET.LIMIT");
 

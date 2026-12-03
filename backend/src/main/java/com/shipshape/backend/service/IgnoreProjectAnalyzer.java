@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("IGNORE")
 public class IgnoreProjectAnalyzer implements ProjectAnalyzer {
     private final IgnoreFileAnalysisService ignoreFiles;
 

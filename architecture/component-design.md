@@ -49,7 +49,7 @@ Binary files, files containing NUL bytes, and invalid UTF-8 content are classifi
 
 ### 2.6 Shared Project Analysis Pipeline
 
-The shared pipeline builds a request-scoped `ProjectContext`, runs every registered `ProjectAnalyzer`, isolates analyzer failures as `ERROR` findings, and adds explicit `NOT_CHECKED` findings for declared modules that are not implemented. Analyzers also declare which uploaded files they analyzed, allowing inventory entries to distinguish `ANALYZED`, `PARSE_ERROR`, `UNSUPPORTED`, and `NOT_ANALYZED` states. A parse failure takes precedence in the shared inventory; a successful scan in one module is not masked when another module does not handle that file type.
+The shared pipeline builds a request-scoped `ProjectContext` and identifies modules by their registered Spring bean names. A bounded executor runs each module's analysis and inventory callback under one monotonic module budget, capped by the remaining project budget. Results are merged in declared module order; failures are sanitized `ERROR` findings, and modules that cannot finish are `NOT_CHECKED`. Inventory entries distinguish `ANALYZED`, `PARSE_ERROR`, `UNSUPPORTED`, and `NOT_ANALYZED`; a parse failure takes precedence, and an unfinished job contributes no inventory entries. An admission lease retains the upload slot until MVC cleanup and all accepted workers finish, even if Java interruption cannot stop a timed-out analyzer immediately.
 
 The response includes per-module summaries, a `coverageComplete` flag, `implementedModules`, `incompleteModules`, a `notCheckedModules` list, the file inventory, limitations, and standardized findings. An overall `PASS` is impossible when any module contains an `ERROR` or `NOT_CHECKED` finding.
 

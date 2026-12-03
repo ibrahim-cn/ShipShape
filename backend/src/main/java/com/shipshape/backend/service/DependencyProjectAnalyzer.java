@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-@Component
+@Component("DEPENDENCIES")
 public class DependencyProjectAnalyzer implements ProjectAnalyzer {
     private static final String MODULE = "DEPENDENCIES";
     private static final Set<String> INCOMPLETE_RULES = Set.of(

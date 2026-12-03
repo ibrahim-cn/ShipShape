@@ -335,7 +335,9 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Spring multipart limits are `max-file-size=1MB`, `max-request-size=10MB`, and `file-size-threshold=0B`. Embedded Tomcat allows 201 parts for 200 files and the optional project name, with a 2 KB per-part header limit to accommodate long UTF-8 paths. Requests exceeding a servlet limit can return a generic HTTP 400 before application validation.
 - Decode files as UTF-8 text. Files that cannot be decoded, or that contain NUL bytes, are classified as `UNSUPPORTED` and are not analyzed.
 - Classify files as `DOCKERFILE`, `COMPOSE`, `PACKAGE_MANIFEST`, `CI_CONFIG`, `CONFIG`, `IGNORE_CONFIG`, `SOURCE`, `OTHER`, or `UNSUPPORTED`. Text `.gitignore`, `.dockerignore`, and Dockerfile-specific ignore uploads are classified as `IGNORE_CONFIG` before Dockerfile name checks.
-- Run implemented analyzers through the shared `ProjectAnalyzer` pipeline and isolate analyzer failures as `ERROR` findings.
+- Run each registered module's analysis and inventory callback as one isolated job in a fixed order. Exceptions produce a sanitized `ANALYZER.ERROR` finding; incomplete results from the failed job are discarded.
+- After input materialization, enforce the shared project deadline and individual module deadlines, including queue time. A timed-out, cancelled, unavailable, or empty module is `NOT_CHECKED`, with explicit incomplete coverage. Continue other modules within the remaining project budget and executor capacity.
+- By default, use 4 workers, 4 queue slots, a 2,000 ms module budget, and a 10,000 ms project analysis budget. These limits are configurable. Cancellation interrupts a running worker; its upload permit is retained until it actually exits. The project deadline excludes multipart ingestion, input materialization, and HTTP response serialization.
 - Add explicit `NOT_CHECKED` findings for all unimplemented analysis categories.
 - Report missing Dockerfile or Compose input as `NOT_CHECKED` instead of `PASS` or `NOT_APPLICABLE`.
 - Report unsupported or non-analyzable input as `NOT_CHECKED` instead of `PASS` or `NOT_APPLICABLE`.
@@ -646,9 +648,9 @@ HTTP 200 means the request was processed. `overallStatus` and `coverageComplete`
 
 **Status Codes:**
 
-- `200 OK`: The uploaded project was accepted and analyzed.
+- `200 OK`: The uploaded project was accepted. Review module statuses and `coverageComplete` for partial analysis, timeouts, and analyzer failures.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
-- `503 Service Unavailable`: Multipart admission is full. The JSON error is returned before multipart parsing; each admitted request holds its slot through MVC processing and cleanup.
+- `503 Service Unavailable`: Multipart admission is full. Reject before parsing; release an admitted slot only after both MVC cleanup and the termination of any workers from that upload.
 
 **Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. Dependency XML disables DOCTYPE declarations, external entities, and external DTD/schema access; dependency JSON uses bounded stream constraints. The environment, ignore, Spring Boot, and dependency analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders; the dependency analyzer does not invoke Maven, npm, Git, registries, or package managers. Health and reliability analysis parses supplied settings only and never executes healthcheck commands, probes runtime endpoints, or enforces container limits. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 

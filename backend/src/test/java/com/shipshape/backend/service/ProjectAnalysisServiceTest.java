@@ -6,6 +6,7 @@ import com.shipshape.backend.dto.ProjectAnalysisResponse;
 import com.shipshape.backend.dto.ProjectAnalyzerFileResult;
 import com.shipshape.backend.dto.ProjectContext;
 import com.shipshape.backend.dto.ProjectFile;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -19,14 +20,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProjectAnalysisServiceTest {
 
-    private final ProjectAnalysisService service = new ProjectAnalysisService(
-            new ProjectInputService(),
+    private final List<ProjectAnalysisService> services = new ArrayList<>();
+    private final ProjectAnalysisService service = open(
             List.of(
                     new DockerfileProjectAnalyzer(new DockerfileAnalysisService()),
                     new ComposeProjectAnalyzer(new ComposeAnalysisService()),
                     new EnvironmentProjectAnalyzer(new EnvironmentConfigurationService())
             )
     );
+
+    private ProjectAnalysisService open(List<ProjectAnalyzer> analyzers) {
+        var analysis = new ProjectAnalysisService(new ProjectInputService(), analyzers);
+        services.add(analysis);
+        return analysis;
+    }
+
+    @AfterEach
+    void closeExecutors() {
+        services.forEach(ProjectAnalysisService::close);
+    }
 
     @Test
     void analyzesDockerfileThroughSharedPipeline() {
@@ -203,8 +215,7 @@ class ProjectAnalysisServiceTest {
 
     @Test
     void isolatesAnalyzerFailuresWithoutLosingCoverageReporting() {
-        ProjectAnalysisService failingService = new ProjectAnalysisService(
-                new ProjectInputService(),
+        ProjectAnalysisService failingService = open(
                 List.of(new ProjectAnalyzer() {
                     @Override
                     public String module() {
@@ -245,9 +256,8 @@ class ProjectAnalysisServiceTest {
             analyzers.add(passingAnalyzer(module));
         }
 
-        ProjectAnalysisResponse response = new ProjectAnalysisService(
-                new ProjectInputService(), analyzers
-        ).analyzeFiles(List.of(textFile("Dockerfile", "FROM node:20\n")), "demo");
+        ProjectAnalysisResponse response = open(analyzers)
+                .analyzeFiles(List.of(textFile("Dockerfile", "FROM node:20\n")), "demo");
 
         assertEquals("PASS", response.overallStatus());
         assertTrue(response.coverageComplete());
@@ -258,8 +268,7 @@ class ProjectAnalysisServiceTest {
 
     @Test
     void preservesSuccessfulFindingsWhenAnotherAnalyzerFails() {
-        ProjectAnalysisService partiallyFailingService = new ProjectAnalysisService(
-                new ProjectInputService(),
+        ProjectAnalysisService partiallyFailingService = open(
                 List.of(new DockerfileProjectAnalyzer(new DockerfileAnalysisService()), failingAnalyzer("SECRETS"))
         );
 

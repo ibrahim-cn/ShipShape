@@ -87,7 +87,7 @@ class ProjectAnalysisControllerTest {
                 List.of("Only Dockerfile and Compose text rules are implemented.")
         );
 
-        when(projectAnalysisService.analyzeFiles(anyList(), eq("demo"))).thenReturn(response);
+        when(projectAnalysisService.analyzeFiles(anyList(), eq("demo"), any())).thenReturn(response);
 
         MockMultipartFile dockerfile = new MockMultipartFile(
                 "files",
@@ -118,7 +118,7 @@ class ProjectAnalysisControllerTest {
 
     @Test
     void validationErrorReturnsBadRequest() throws Exception {
-        when(projectAnalysisService.analyzeFiles(anyList(), any()))
+        when(projectAnalysisService.analyzeFiles(anyList(), any(), any()))
                 .thenThrow(new BadRequestException("At least one file is required"));
 
         MockMultipartFile dockerfile = new MockMultipartFile(
