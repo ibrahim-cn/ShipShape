@@ -148,7 +148,9 @@ public class ProjectAnalysisService implements AutoCloseable {
 
         List<String> implementedModuleList = List.copyOf(implementedModules);
         List<String> incompleteModules = moduleResults.entrySet().stream()
-                .filter(entry -> entry.getValue().findings().stream().anyMatch(this::isUnresolvedFinding))
+                .filter(entry -> entry.getValue().findings().stream().anyMatch(this::isUnresolvedFinding)
+                        || entry.getValue().files().stream()
+                        .anyMatch(file -> file.status() == FileAnalysisStatus.PARSE_ERROR))
                 .map(Map.Entry::getKey)
                 .toList();
         List<String> notCheckedModules = moduleResults.entrySet().stream()

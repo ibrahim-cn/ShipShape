@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 @Service
 public class DockerfileAnalysisService {
 
-    private static final int MAX_CONTENT_LENGTH = 100_000;
+    static final int MAX_CONTENT_LENGTH = 100_000;
     private static final String CATEGORY = "DOCKERFILE";
     private static final String BASE_LIMITATION =
             "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.";
@@ -31,9 +31,10 @@ public class DockerfileAnalysisService {
     private static final Pattern REMOTE_SOURCE = Pattern.compile("https?://|git@", Pattern.CASE_INSENSITIVE);
     private static final Pattern ARCHIVE_SOURCE = Pattern.compile(
             "\\.(tar|tar\\.gz|tgz|tar\\.bz2|tbz2|zip)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DANGEROUS_PERMISSION = Pattern.compile(
-            "(?:^|\\s)(?:chmod\\s+(?:-\\w+\\s+)*(?:0?777|a\\+rwx)|--chmod\\s*=\\s*(?:0?777|a\\+rwx))",
-            Pattern.CASE_INSENSITIVE);
+    private static final Pattern BROAD_MODE = Pattern.compile("0*[0-7]?777|(?:a|ugo)?[+=]rwx");
+    private static final Pattern ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=");
+    private static final Set<String> COMMAND_PREFIXES = Set.of(
+            "then", "do", "else", "elif", "if", "while", "until", "!", "{", "time", "exec", "command", "builtin", "env");
     private static final Pattern PORTABLE_COPY_SOURCE = Pattern.compile("[A-Za-z0-9._/-]+");
 
     public DockerfileAnalysisResponse analyze(String content) {
@@ -221,7 +222,7 @@ public class DockerfileAnalysisService {
     }
 
     private void validateContent(String content) {
-        if (content == null || content.trim().isEmpty()) {
+        if (content == null || content.isBlank()) {
             throw new BadRequestException("Dockerfile content is required");
         }
         if (content.length() > MAX_CONTENT_LENGTH) {
@@ -438,7 +439,7 @@ public class DockerfileAnalysisService {
         }
 
         String usernameToken = extractFirstToken(userInstruction.arguments());
-        if (usernameToken == null || usernameToken.contains("${")) {
+        if (usernameToken == null || hasVariableReference(usernameToken)) {
             return finding(
                     "DOCKER-003", "Final Stage User", FindingStatus.NOT_CHECKED, FindingSeverity.LOW,
                     "A USER instruction was found, but its value could not be resolved statically.",
@@ -449,7 +450,7 @@ public class DockerfileAnalysisService {
         }
 
         String username = usernameToken.split(":", 2)[0];
-        if ("root".equalsIgnoreCase(username) || "0".equals(username)) {
+        if (isRootUser(username)) {
             return finding(
                     "DOCKER-003", "Final Stage User", FindingStatus.WARNING, FindingSeverity.HIGH,
                     "The final stage chain explicitly configures root as the container user.",
@@ -632,7 +633,7 @@ public class DockerfileAnalysisService {
     private Finding checkDangerousPermissions(List<Instruction> instructions, String filePath) {
         Instruction match = null;
         for (Instruction instruction : instructions) {
-            if (DANGEROUS_PERMISSION.matcher(instruction.arguments()).find()) {
+            if (hasDangerousPermission(instruction)) {
                 match = firstNonNull(match, instruction);
             }
         }
@@ -655,6 +656,88 @@ public class DockerfileAnalysisService {
                 filePath, null, null,
                 "Arbitrary shell scripts and external scripts are not interpreted."
         );
+    }
+
+    private boolean hasDangerousPermission(Instruction instruction) {
+        if ("RUN".equals(instruction.keyword())) {
+            return hasDangerousRunPermission(instruction.arguments());
+        }
+        if ("COPY".equals(instruction.keyword()) || "ADD".equals(instruction.keyword())) {
+            return leadingFlags(instruction.arguments()).broadMode();
+        }
+        return false;
+    }
+
+    private boolean hasDangerousRunPermission(String arguments) {
+        String command = arguments.substring(leadingFlags(arguments).end());
+        for (String segment : shellSegments(command)) {
+            List<String> words = splitShellTokens(segment);
+            if (words == null) {
+                continue;
+            }
+            for (int i = 0; i < words.size();) {
+                String word = words.get(i++);
+                if (COMMAND_PREFIXES.contains(word) || ASSIGNMENT.matcher(word).lookingAt()) {
+                    continue;
+                }
+                boolean sudo = "sudo".equals(word);
+                if (!sudo && !"chmod".equals(word) && !word.endsWith("/chmod")) {
+                    break;
+                }
+                while (i < words.size() && words.get(i).startsWith("-")) {
+                    i++;
+                }
+                if (!sudo) {
+                    if (i < words.size() && BROAD_MODE.matcher(words.get(i)).matches()) {
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<String> shellSegments(String command) {
+        List<String> segments = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        char quote = 0;
+        boolean escaped = false;
+        for (int index = 0; index < command.length(); index++) {
+            char character = command.charAt(index);
+            if (escaped) {
+                current.append(character);
+                escaped = false;
+            } else if (character == '\\' && quote != '\'') {
+                current.append(character);
+                escaped = true;
+            } else if (quote != 0) {
+                current.append(character);
+                if (character == quote) {
+                    quote = 0;
+                }
+            } else if (character == '\'' || character == '"') {
+                quote = character;
+                current.append(character);
+            } else if (character == '#' && isShellCommentStart(command, index)) {
+                break;
+            } else if (character == '&' && index + 1 < command.length() && command.charAt(index + 1) == '&') {
+                segments.add(current.toString());
+                current.setLength(0);
+                index++;
+            } else if (character == '|' && index + 1 < command.length() && command.charAt(index + 1) == '|') {
+                segments.add(current.toString());
+                current.setLength(0);
+                index++;
+            } else if (character == '&' || character == ';' || character == '|' || character == '(') {
+                segments.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(character);
+            }
+        }
+        segments.add(current.toString());
+        return segments;
     }
 
     private Finding checkHealthcheck(List<Stage> stages, String filePath) {
@@ -706,6 +789,15 @@ public class DockerfileAnalysisService {
         }
 
         if (commandIndex < tokens.length && "CMD".equalsIgnoreCase(tokens[commandIndex])) {
+            if (commandIndex + 1 >= tokens.length) {
+                return finding(
+                        "DOCKER-008", "Health Check", FindingStatus.WARNING, FindingSeverity.LOW,
+                        "A HEALTHCHECK CMD instruction was found without a test command.",
+                        "Provide a command after HEALTHCHECK CMD or use HEALTHCHECK NONE explicitly.",
+                        filePath, healthcheck, null,
+                        "An empty health check command is not treated as an effective health check."
+                );
+            }
             return finding(
                     "DOCKER-008", "Health Check", FindingStatus.PASS, FindingSeverity.INFO,
                     "An explicit HEALTHCHECK CMD was found in the final stage chain.",
@@ -727,15 +819,22 @@ public class DockerfileAnalysisService {
     private Finding checkUnsupportedSyntax(List<Instruction> instructions, String filePath) {
         for (Instruction instruction : instructions) {
             if (!KNOWN_KEYWORDS.contains(instruction.keyword())) {
+                boolean heredoc = "HEREDOC".equals(instruction.keyword());
                 return finding(
                         "DOCKER.SYNTAX",
                         "Unsupported Syntax",
                         FindingStatus.NOT_CHECKED,
                         FindingSeverity.LOW,
-                        "An instruction keyword outside the supported static subset was found.",
-                        "Review this instruction manually because the analyzer does not interpret it.",
+                        heredoc
+                                ? "Heredoc syntax is outside the supported static subset, so the heredoc body was not interpreted."
+                                : "An instruction keyword outside the supported static subset was found.",
+                        heredoc
+                                ? "Review the heredoc body manually because the analyzer does not interpret it."
+                                : "Review this instruction manually because the analyzer does not interpret it.",
                         filePath, instruction, null,
-                        "Unsupported Dockerfile syntax is reported rather than silently treated as valid."
+                        heredoc
+                                ? "The detected heredoc was skipped; its contents were not analyzed."
+                                : "Unsupported Dockerfile syntax is reported rather than silently treated as valid."
                 );
             }
         }
@@ -822,7 +921,7 @@ public class DockerfileAnalysisService {
             }
         }
 
-        return new BaseReference(image, alias, image.contains("${"), malformedAlias);
+        return new BaseReference(image, alias, hasVariableReference(image), malformedAlias);
     }
 
     private List<Stage> stageChain(List<Stage> stages) {
@@ -894,17 +993,216 @@ public class DockerfileAnalysisService {
         return trimmed.split("\\s+")[0];
     }
 
-    private boolean isBroadCopy(String arguments) {
-        String[] tokens = arguments == null || arguments.trim().isEmpty()
-                ? new String[0] : arguments.trim().split("\\s+");
-        if (tokens.length < 2) {
+    private boolean hasVariableReference(String value) {
+        if (value == null) {
             return false;
         }
-        String source = tokens[0];
-        String destination = tokens[1];
-        boolean broadSource = ".".equals(source) || "./".equals(source);
-        boolean broadDestination = ".".equals(destination) || "./".equals(destination) || destination.startsWith("/");
-        return broadSource && broadDestination;
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (character == '\\') {
+                index++;
+                continue;
+            }
+            if (character != '$' || index + 1 >= value.length()) {
+                continue;
+            }
+            char next = value.charAt(index + 1);
+            if (next == '{' || next == '_' || Character.isLetter(next)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isRootUser(String username) {
+        return "root".equalsIgnoreCase(username) || username.matches("0+");
+    }
+
+    private boolean isBroadCopy(String arguments) {
+        CopyOperands operands = parseCopyOperands(arguments);
+        if (operands == null || operands.otherStage()) {
+            return false;
+        }
+        return operands.sources().stream()
+                .anyMatch(source -> ".".equals(source) || "./".equals(source));
+    }
+
+    private CopyOperands parseCopyOperands(String arguments) {
+        LeadingFlags flags = leadingFlags(arguments);
+        String remaining = arguments.substring(flags.end());
+        if (remaining.isEmpty()) {
+            return null;
+        }
+
+        List<String> operands;
+        if (remaining.startsWith("[")) {
+            operands = parseJsonOperands(remaining);
+        } else {
+            operands = splitShellTokens(remaining);
+        }
+        if (operands == null || operands.size() < 2) {
+            return null;
+        }
+        return new CopyOperands(List.copyOf(operands.subList(0, operands.size() - 1)), flags.otherStage());
+    }
+
+    private record LeadingFlags(int end, boolean otherStage, boolean broadMode) { }
+
+    private LeadingFlags leadingFlags(String arguments) {
+        int end = 0;
+        boolean otherStage = false;
+        boolean broadMode = false;
+        while (arguments.startsWith("--", end)) {
+            int start = end;
+            while (end < arguments.length() && !Character.isWhitespace(arguments.charAt(end))) {
+                end++;
+            }
+            String flag = arguments.substring(start, end);
+            otherStage |= flag.equals("--from") || flag.startsWith("--from=");
+            broadMode |= flag.startsWith("--chmod=") && BROAD_MODE.matcher(flag.substring(8)).matches();
+            while (end < arguments.length() && Character.isWhitespace(arguments.charAt(end))) {
+                end++;
+            }
+        }
+        return new LeadingFlags(end, otherStage, broadMode);
+    }
+
+    private List<String> parseJsonOperands(String value) {
+        if (!value.endsWith("]")) {
+            return null;
+        }
+        String inner = value.substring(1, value.length() - 1);
+        List<String> operands = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        boolean escaped = false;
+        for (int index = 0; index < inner.length(); index++) {
+            char character = inner.charAt(index);
+            if (escaped) {
+                current.append(character);
+                escaped = false;
+            } else if (quoted && character == '\\') {
+                current.append(character);
+                escaped = true;
+            } else if (character == '"') {
+                quoted = !quoted;
+                current.append(character);
+            } else if (character == ',' && !quoted) {
+                String operand = unquoteJsonOperand(current.toString().strip());
+                if (operand == null) {
+                    return null;
+                }
+                operands.add(operand);
+                current.setLength(0);
+            } else {
+                current.append(character);
+            }
+        }
+        if (quoted || escaped) {
+            return null;
+        }
+        String operand = unquoteJsonOperand(current.toString().strip());
+        if (operand == null) {
+            return null;
+        }
+        operands.add(operand);
+        return operands;
+    }
+
+    private String unquoteJsonOperand(String value) {
+        if (value.length() < 2 || !value.startsWith("\"") || !value.endsWith("\"")) {
+            return null;
+        }
+        String inner = value.substring(1, value.length() - 1);
+        StringBuilder result = new StringBuilder();
+        for (int index = 0; index < inner.length(); index++) {
+            char character = inner.charAt(index);
+            if (character == '\\') {
+                if (index + 1 >= inner.length()) {
+                    return null;
+                }
+                char escaped = inner.charAt(++index);
+                switch (escaped) {
+                    case '"':
+                    case '\\':
+                    case '/':
+                        result.append(escaped);
+                        break;
+                    case 'b':
+                        result.append('\b');
+                        break;
+                    case 'f':
+                        result.append('\f');
+                        break;
+                    case 'n':
+                        result.append('\n');
+                        break;
+                    case 'r':
+                        result.append('\r');
+                        break;
+                    case 't':
+                        result.append('\t');
+                        break;
+                    case 'u':
+                        if (index + 4 >= inner.length()) {
+                            return null;
+                        }
+                        String hex = inner.substring(index + 1, index + 5);
+                        try {
+                            result.append((char) Integer.parseInt(hex, 16));
+                        } catch (NumberFormatException exception) {
+                            return null;
+                        }
+                        index += 4;
+                        break;
+                    default:
+                        return null;
+                }
+            } else if (character == '"') {
+                return null;
+            } else {
+                result.append(character);
+            }
+        }
+        return result.toString();
+    }
+
+    private List<String> splitShellTokens(String value) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        char quote = 0;
+        boolean escaped = false;
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (escaped) {
+                current.append(character);
+                escaped = false;
+            } else if (character == '\\' && quote != '\'') {
+                escaped = true;
+            } else if (quote != 0) {
+                if (character == quote) {
+                    quote = 0;
+                } else {
+                    current.append(character);
+                }
+            } else if (character == '\'' || character == '"') {
+                quote = character;
+            } else if (Character.isWhitespace(character)) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(character);
+            }
+        }
+        if (quote != 0 || escaped) {
+            return null;
+        }
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+        return tokens;
     }
 
     private Instruction firstNonNull(Instruction current, Instruction candidate) {
@@ -927,23 +1225,170 @@ public class DockerfileAnalysisService {
             StringBuilder logicalLine = new StringBuilder(trimmedLine);
             while (hasContinuation(logicalLine)) {
                 removeContinuation(logicalLine);
-                if (lineIndex >= lines.length) {
-                    break;
-                }
-
-                String nextPart = lines[lineIndex++].trim();
-                if (!nextPart.isEmpty()) {
+                boolean appended = false;
+                while (lineIndex < lines.length) {
+                    String nextPart = lines[lineIndex++].trim();
+                    if (nextPart.isEmpty() || nextPart.startsWith("#")) {
+                        continue;
+                    }
                     if (logicalLine.length() > 0) {
                         logicalLine.append(' ');
                     }
                     logicalLine.append(nextPart);
+                    appended = true;
+                    break;
+                }
+                if (!appended) {
+                    break;
                 }
             }
 
-            addInstruction(logicalLine.toString(), physicalLineNumber, instructions);
+            Instruction instruction = parseInstruction(logicalLine.toString(), physicalLineNumber);
+            if (instruction == null) {
+                continue;
+            }
+            if (!Set.of("RUN", "COPY", "ADD", "ONBUILD").contains(instruction.keyword())) {
+                instructions.add(instruction);
+                continue;
+            }
+            HeredocScan heredocScan = scanHeredocs(instruction.arguments());
+            if (heredocScan.malformed() || !heredocScan.delimiters().isEmpty()) {
+                instructions.add(new Instruction("HEREDOC", "", physicalLineNumber));
+                if (heredocScan.malformed()) {
+                    lineIndex = lines.length;
+                } else {
+                    for (Heredoc heredoc : heredocScan.delimiters()) {
+                        while (lineIndex < lines.length) {
+                            String candidate = lines[lineIndex++];
+                            if (isHeredocTerminator(candidate, heredoc)) {
+                                break;
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
+            instructions.add(instruction);
         }
 
         return instructions;
+    }
+
+    private HeredocScan scanHeredocs(String line) {
+        List<Heredoc> delimiters = new ArrayList<>();
+        char quote = 0;
+        boolean escaped = false;
+        int arithmeticDepth = 0;
+        for (int index = 0; index < line.length(); index++) {
+            char character = line.charAt(index);
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (character == '\\' && quote != '\'') {
+                escaped = true;
+                continue;
+            }
+            if (quote != 0) {
+                if (character == quote) {
+                    quote = 0;
+                }
+                continue;
+            }
+            if (character == '\'' || character == '"') {
+                quote = character;
+                continue;
+            }
+            if (arithmeticDepth > 0) {
+                if (character == ')' && index + 1 < line.length() && line.charAt(index + 1) == ')') {
+                    arithmeticDepth--;
+                    index++;
+                }
+                continue;
+            }
+            if (character == '$' && index + 2 < line.length()
+                    && line.charAt(index + 1) == '(' && line.charAt(index + 2) == '(') {
+                arithmeticDepth++;
+                index += 2;
+                continue;
+            }
+            if (character == '#' && isShellCommentStart(line, index)) {
+                break;
+            }
+            if (character != '<' || index + 1 >= line.length() || line.charAt(index + 1) != '<') {
+                continue;
+            }
+            if (index + 2 < line.length() && line.charAt(index + 2) == '<') {
+                index += 2;
+                continue;
+            }
+
+            int cursor = index + 2;
+            boolean stripTabs = cursor < line.length() && line.charAt(cursor) == '-';
+            if (stripTabs) {
+                cursor++;
+            }
+            while (cursor < line.length() && (line.charAt(cursor) == ' ' || line.charAt(cursor) == '\t')) {
+                cursor++;
+            }
+            if (cursor >= line.length()) {
+                continue;
+            }
+
+            StringBuilder delimiter = new StringBuilder();
+            char delimiterQuote = 0;
+            boolean delimiterEscaped = false;
+            while (cursor < line.length()) {
+                char candidate = line.charAt(cursor);
+                if (delimiterEscaped) {
+                    delimiter.append(candidate);
+                    delimiterEscaped = false;
+                    cursor++;
+                } else if (candidate == '\\' && delimiterQuote != '\'') {
+                    delimiterEscaped = true;
+                    cursor++;
+                } else if (delimiterQuote != 0) {
+                    if (candidate == delimiterQuote) {
+                        delimiterQuote = 0;
+                    } else {
+                        delimiter.append(candidate);
+                    }
+                    cursor++;
+                } else if (candidate == '\'' || candidate == '"') {
+                    delimiterQuote = candidate;
+                    cursor++;
+                } else if (Character.isWhitespace(candidate) || candidate == ';' || candidate == '|'
+                        || candidate == '&' || candidate == '(' || candidate == ')'
+                        || candidate == '<' || candidate == '>') {
+                    break;
+                } else {
+                    delimiter.append(candidate);
+                    cursor++;
+                }
+            }
+            if (delimiterEscaped || delimiterQuote != 0 || delimiter.length() == 0) {
+                return new HeredocScan(List.of(), true);
+            }
+            delimiters.add(new Heredoc(delimiter.toString(), stripTabs));
+            index = cursor - 1;
+        }
+        return new HeredocScan(List.copyOf(delimiters), false);
+    }
+
+    private boolean isShellCommentStart(String line, int index) {
+        if (index == 0) {
+            return true;
+        }
+        char previous = line.charAt(index - 1);
+        return Character.isWhitespace(previous)
+                || previous == ';' || previous == '|' || previous == '&'
+                || previous == '(' || previous == ')';
+    }
+
+    private boolean isHeredocTerminator(String line, Heredoc heredoc) {
+        String candidate = heredoc.stripTabs() ? line.replaceFirst("^\\t+", "") : line;
+        return candidate.equals(heredoc.delimiter());
     }
 
     private boolean hasContinuation(CharSequence line) {
@@ -964,10 +1409,10 @@ public class DockerfileAnalysisService {
         }
     }
 
-    private void addInstruction(String logicalLine, int lineNumber, List<Instruction> instructions) {
+    private Instruction parseInstruction(String logicalLine, int lineNumber) {
         String trimmed = logicalLine.trim();
         if (trimmed.isEmpty()) {
-            return;
+            return null;
         }
 
         int splitIndex = 0;
@@ -977,7 +1422,16 @@ public class DockerfileAnalysisService {
 
         String keyword = trimmed.substring(0, splitIndex).toUpperCase(Locale.ROOT);
         String arguments = splitIndex < trimmed.length() ? trimmed.substring(splitIndex + 1).trim() : "";
-        instructions.add(new Instruction(keyword, arguments, lineNumber));
+        return new Instruction(keyword, arguments, lineNumber);
+    }
+
+    private record CopyOperands(List<String> sources, boolean otherStage) {
+    }
+
+    private record Heredoc(String delimiter, boolean stripTabs) {
+    }
+
+    private record HeredocScan(List<Heredoc> delimiters, boolean malformed) {
     }
 
     private record Instruction(String keyword, String arguments, int lineNumber) {

@@ -140,18 +140,68 @@ class ProjectAnalysisServiceTest {
     }
 
     @Test
-    void turnsDockerfileValidationErrorIntoFinding() {
+    void blankDockerfileFailsWithDeterministicFinding() {
         ProjectAnalysisResponse response = service.analyzeFiles(List.of(
-                textFile("Dockerfile", "   ")
+                textFile("Dockerfile", "\u2003 \t\n")
         ), "demo");
 
-        assertEquals("ERROR", response.overallStatus());
+        assertEquals("FAIL", response.overallStatus());
         assertFalse(response.coverageComplete());
         assertTrue(response.incompleteModules().contains("DOCKERFILE"));
         assertEquals(FileAnalysisStatus.PARSE_ERROR, response.inventory().get(0).analysisStatus());
         assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKERFILE.EMPTY".equals(finding.getRuleId())
+                        && "FAIL".equals(finding.getStatus())
+                        && "Dockerfile".equals(finding.getFilePath())
+        ));
+        assertFalse(response.findings().stream().anyMatch(finding ->
                 "DOCKERFILE.ERROR".equals(finding.getRuleId())
-                        && "ERROR".equals(finding.getStatus())
+        ));
+    }
+
+    @Test
+    void oversizedDockerfileIsNotCheckedAndMarksCoverageIncomplete() {
+        ProjectAnalysisResponse response = service.analyzeFiles(List.of(
+                textFile("Dockerfile", "FROM node:20\n" + "A".repeat(100_000))
+        ), "demo");
+
+        assertEquals("NOT_CHECKED", response.overallStatus());
+        assertFalse(response.coverageComplete());
+        assertTrue(response.incompleteModules().contains("DOCKERFILE"));
+        assertEquals(FileAnalysisStatus.PARSE_ERROR, response.inventory().get(0).analysisStatus());
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKERFILE.LIMIT".equals(finding.getRuleId())
+                        && "NOT_CHECKED".equals(finding.getStatus())
+                        && "Dockerfile".equals(finding.getFilePath())
+        ));
+        assertFalse(response.findings().stream().anyMatch(finding ->
+                "DOCKERFILE.ERROR".equals(finding.getRuleId())
+        ));
+    }
+
+    @Test
+    void projectAnalysisAppliesCorrectedDockerfileRules() {
+        ProjectAnalysisResponse response = service.analyzeFiles(List.of(
+                textFile("Dockerfile", """
+                        FROM $BASE_IMAGE
+                        USER $APP_USER
+                        HEALTHCHECK CMD
+                        COPY --chown=node . .
+                        """)
+        ), "demo");
+
+        assertEquals(FileAnalysisStatus.ANALYZED, response.inventory().get(0).analysisStatus());
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKER-002".equals(finding.getRuleId()) && "NOT_CHECKED".equals(finding.getStatus())
+        ));
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKER-003".equals(finding.getRuleId()) && "NOT_CHECKED".equals(finding.getStatus())
+        ));
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKER-006".equals(finding.getRuleId()) && "WARNING".equals(finding.getStatus())
+        ));
+        assertTrue(response.findings().stream().anyMatch(finding ->
+                "DOCKER-008".equals(finding.getRuleId()) && "WARNING".equals(finding.getStatus())
         ));
     }
 

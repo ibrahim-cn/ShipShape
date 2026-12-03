@@ -1,0 +1,166 @@
+{
+  "overallStatus": "WARNING",
+  "findings": [
+    {
+      "category": "DOCKERFILE",
+      "explanation": "A FROM instruction with a readable base reference was found.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "This is a limited structural check, not complete Dockerfile syntax validation."
+      ],
+      "lineNumber": 1,
+      "maskedEvidence": "FROM [line 1]",
+      "name": "FROM Instruction",
+      "recommendation": "No action required for this structural rule.",
+      "ruleId": "DOCKER-001",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "PASS",
+      "suggestedAction": "No action required for this structural rule."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "At least one base image reference contains a build variable and could not be resolved statically.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "Variable-based image references are not resolved from ARG or ENV values."
+      ],
+      "lineNumber": 1,
+      "maskedEvidence": "FROM [line 1]",
+      "name": "Base Image Tag",
+      "recommendation": "Resolve the variable before relying on this rule for production readiness.",
+      "ruleId": "DOCKER-002",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Resolve the variable before relying on this rule for production readiness."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "A USER instruction was found, but its value could not be resolved statically.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "Variable-based USER values are not resolved."
+      ],
+      "lineNumber": 2,
+      "maskedEvidence": "USER [line 2]",
+      "name": "Final Stage User",
+      "recommendation": "Use a literal non-root user when possible.",
+      "ruleId": "DOCKER-003",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Use a literal non-root user when possible."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "An explicit WORKDIR was found in the final stage chain.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed."
+      ],
+      "lineNumber": 3,
+      "maskedEvidence": "WORKDIR [line 3]",
+      "name": "Working Directory",
+      "recommendation": "No action required for this rule.",
+      "ruleId": "DOCKER-004",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "PASS",
+      "suggestedAction": "No action required for this rule."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "An explicit CMD or ENTRYPOINT was found in the final stage chain.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed."
+      ],
+      "lineNumber": 10,
+      "maskedEvidence": "CMD [line 10]",
+      "name": "Startup Command",
+      "recommendation": "No action required for this rule.",
+      "ruleId": "DOCKER-005",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "PASS",
+      "suggestedAction": "No action required for this rule."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "A broad build-context copy was found and no .dockerignore file was supplied.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "Build-context exclusions could not be verified because .dockerignore was not available.",
+        "COPY . . is not treated as insecure by itself."
+      ],
+      "lineNumber": 5,
+      "maskedEvidence": "COPY [line 5]",
+      "name": "COPY and ADD Usage",
+      "recommendation": "Consider adding a .dockerignore file or copying only the required paths.",
+      "ruleId": "DOCKER-006",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "WARNING",
+      "suggestedAction": "Consider adding a .dockerignore file or copying only the required paths."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "No explicit broad permission pattern was detected.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "Arbitrary shell scripts and external scripts are not interpreted."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Dangerous Permissions",
+      "recommendation": "No action required for this rule.",
+      "ruleId": "DOCKER-007",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "PASS",
+      "suggestedAction": "No action required for this rule."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "A HEALTHCHECK CMD instruction was found without a test command.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "An empty health check command is not treated as an effective health check."
+      ],
+      "lineNumber": 4,
+      "maskedEvidence": "HEALTHCHECK [line 4]",
+      "name": "Health Check",
+      "recommendation": "Provide a command after HEALTHCHECK CMD or use HEALTHCHECK NONE explicitly.",
+      "ruleId": "DOCKER-008",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "WARNING",
+      "suggestedAction": "Provide a command after HEALTHCHECK CMD or use HEALTHCHECK NONE explicitly."
+    },
+    {
+      "category": "DOCKERFILE",
+      "explanation": "Heredoc syntax is outside the supported static subset, so the heredoc body was not interpreted.",
+      "filePath": null,
+      "limitations": [
+        "Dockerfile instructions are parsed as text; no image build, container execution, shell command, or network lookup is performed.",
+        "The detected heredoc was skipped; its contents were not analyzed."
+      ],
+      "lineNumber": 6,
+      "maskedEvidence": "HEREDOC [line 6]",
+      "name": "Unsupported Syntax",
+      "recommendation": "Review the heredoc body manually because the analyzer does not interpret it.",
+      "ruleId": "DOCKER.SYNTAX",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Review the heredoc body manually because the analyzer does not interpret it."
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "title": "ShipShape - Pre-Deployment Readiness Checker",
+  "heading": "ShipShape",
+  "standalone": {
+    "resultHeading": "Dockerfile analysis found issues to review",
+    "findingCount": 9,
+    "findings": [
+      {
+        "name": "FROM Instruction",
+        "status": "PASS"
+      },
+      {
+        "name": "Base Image Tag",
+        "status": "UNKNOWN"
+      },
+      {
+        "name": "Final Stage User",
+        "status": "UNKNOWN"
+      },
+      {
+        "name": "Working Directory",
+        "status": "PASS"
+      },
+      {
+        "name": "Startup Command",
+        "status": "PASS"
+      },
+      {
+        "name": "COPY and ADD Usage",
+        "status": "WARNING"
+      },
+      {
+        "name": "Dangerous Permissions",
+        "status": "PASS"
+      },
+      {
+        "name": "Health Check",
+        "status": "WARNING"
+      },
+      {
+        "name": "Unsupported Syntax",
+        "status": "UNKNOWN"
+      }
+    ]
+  },
+  "project": {
+    "heading": "hardening04-browser",
+    "inventory": [
+      "Dockerfile\nDOCKERFILE · 150 bytes\nANALYZED",
+      "compose.yml\nCOMPOSE · 81 bytes\nANALYZED"
+    ],
+    "modules": [
+      "DOCKERFILE\n9 findings\nWARNING",
+      "COMPOSE\n15 findings\nWARNING",
+      "SECRETS\n1 finding\nPASS",
+      "ENVIRONMENT\n7 findings\nWARNING",
+      "IGNORE\n3 findings\nNOT_CHECKED",
+      "SPRING_CONFIG\n1 finding\nNOT_CHECKED",
+      "DEPENDENCIES\n1 finding\nNOT_CHECKED",
+      "HEALTH_RELIABILITY\n4 findings\nWARNING",
+      "CI_CD\n1 finding\nNOT_CHECKED",
+      "VULNERABILITIES\n1 finding\nNOT_CHECKED"
+    ],
+    "findingCount": 43,
+    "hasUnsupportedSyntax": true,
+    "incompleteCoverage": true
+  },
+  "errors": []
+}

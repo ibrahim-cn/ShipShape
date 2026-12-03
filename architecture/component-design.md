@@ -51,7 +51,7 @@ Binary files, files containing NUL bytes, and invalid UTF-8 content are classifi
 
 The shared pipeline builds a request-scoped `ProjectContext` and identifies modules by their registered Spring bean names. A bounded executor runs each module's analysis and inventory callback under one monotonic module budget, capped by the remaining project budget. Results are merged in declared module order; failures are sanitized `ERROR` findings, and modules that cannot finish are `NOT_CHECKED`. Inventory entries distinguish `ANALYZED`, `PARSE_ERROR`, `UNSUPPORTED`, and `NOT_ANALYZED`; a parse failure takes precedence, and an unfinished job contributes no inventory entries. An admission lease retains the upload slot until MVC cleanup and all accepted workers finish, even if Java interruption cannot stop a timed-out analyzer immediately.
 
-The response includes per-module summaries, a `coverageComplete` flag, `implementedModules`, `incompleteModules`, a `notCheckedModules` list, the file inventory, limitations, and standardized findings. An overall `PASS` is impossible when any module contains an `ERROR` or `NOT_CHECKED` finding.
+The response includes per-module summaries, a `coverageComplete` flag, `implementedModules`, `incompleteModules`, a `notCheckedModules` list, the file inventory, limitations, and standardized findings. An overall `PASS` is impossible when any module contains an `ERROR` or `NOT_CHECKED` finding. A file marked `PARSE_ERROR` also makes its module incomplete, even when the module produced no unresolved finding.
 
 ### 2.7 Dockerfile Rule Analyzer
 
@@ -64,9 +64,12 @@ This component analyzes an uploaded Dockerfile as text and checks it against eig
 5. `DOCKER-005`: explicit startup command in the final-stage chain.
 6. `DOCKER-006`: `COPY` and `ADD` usage.
 7. `DOCKER-007`: explicit broad permission patterns.
-8. `DOCKER.SYNTAX`: unsupported instruction keywords.
+8. `DOCKER-008`: health check declaration form.
+9. `DOCKER.SYNTAX`: optional unsupported-syntax finding.
 
-The analyzer follows `FROM <earlier-stage-alias>` references to evaluate inherited configuration. It does not treat unrelated earlier stages as part of the final runtime stage. It parses comments, blank lines, leading whitespace, case-insensitive instruction names, CRLF endings, and backslash continuations.
+The analyzer follows `FROM <earlier-stage-alias>` references to evaluate inherited configuration. It does not treat unrelated earlier stages as part of the final runtime stage. It parses comments, blank lines, leading whitespace, case-insensitive instruction names, CRLF endings, and backslash continuations, including blank and comment lines inside a continuation. Unescaped `$NAME` and `${NAME}` references remain unresolved; escaped `\$` is literal. `USER root` and all-zero numeric UIDs are treated as root. Broad `COPY` sources are recognized through flags, JSON, shell-quoted, and multiple-source forms, while `--from` copies are excluded. Broad `chmod` and `COPY`/`ADD` `--chmod` patterns are detected segment by segment, including recursive and symbolic forms.
+
+The analyzer skips detected heredocs and reports `DOCKER.SYNTAX` `NOT_CHECKED`. When it cannot delimit a detected heredoc it stops parsing; it does not implement a full shell or Dockerfile grammar. Blank or oversized project Dockerfiles produce `DOCKERFILE.EMPTY` or `DOCKERFILE.LIMIT` and are marked `PARSE_ERROR`; unexpected analyzer failures produce `DOCKERFILE.ERROR`.
 
 Evidence is limited to `KEYWORD [line N]`; instruction arguments, URLs, credentials, environment values, and shell command text are never returned.
 
@@ -162,13 +165,13 @@ The URL Safety Validator blocks requests to localhost, private IP addresses, and
 
 Multipart input is limited by file count, per-file size, total size, path length, and project name length. Paths are normalized and checked for absolute paths, drive letters, traversal segments, empty segments, and control characters.
 
-Dockerfile analysis is limited to static text inspection. Compose, Spring YAML, and health/reliability analysis use restricted data-only parsing. Dependency XML disables DOCTYPE, external entities, and external DTD/schema access, and dependency JSON uses bounded stream constraints. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment, ignore, Spring Boot configuration, dependency, and health/reliability analysis use only uploaded input; they do not access host environment variables, Git settings, registries, build tools, the host filesystem, or external configuration. Uploaded content is never executed, built, persisted by application code, or sent to external services. Healthchecks are never run.
+Dockerfile analysis is limited to static text inspection. Heredoc bodies are not analyzed, and arbitrary shell scripts, including `sh -c 'chmod ...'`, are not interpreted. Compose, Spring YAML, and health/reliability analysis use restricted data-only parsing. Dependency XML disables DOCTYPE, external entities, and external DTD/schema access, and dependency JSON uses bounded stream constraints. Secret detection is limited to bounded pattern inspection and never returns raw or partially exposed credentials. Environment, ignore, Spring Boot configuration, dependency, and health/reliability analysis use only uploaded input; they do not access host environment variables, Git settings, registries, build tools, the host filesystem, or external configuration. Uploaded content is never executed, built, persisted by application code, or sent to external services. Healthchecks are never run.
 
 ## 5. Scope and Limitations
 
 ShipShape focuses on basic website readiness checks and bounded static Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analysis. It does not perform penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, registry lookup, image signature verification, Compose override merging, runtime variable resolution, or credential validation. Ignore matching does not reproduce Git tracking state or a live Docker build. Spring Boot configuration analysis models a supported subset of production overlays and does not verify framework defaults, activation at runtime, or network access. Dependency analysis compares uploaded direct declarations and supported lock metadata; it does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, npm workspaces, overrides, or bundled dependencies. Health and reliability analysis does not execute healthchecks, verify runtime health, enforce resource limits, or inspect Kubernetes, external monitoring, or platform behavior.
 
-Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability rules are implemented in the shared project pipeline. CI/CD and vulnerability feeds, along with missing applicable inputs, are explicitly reported as `NOT_CHECKED`.
+Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability rules are implemented in the shared project pipeline. CI/CD and vulnerability feeds, along with missing applicable inputs, are explicitly reported as `NOT_CHECKED`. Project Dockerfile input errors are reported explicitly and make the Dockerfile module incomplete.
 
 ## 6. Implementation Status
 

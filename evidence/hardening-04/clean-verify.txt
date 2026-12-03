@@ -1,0 +1,326 @@
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -----------------------< com.shipshape:backend >------------------------
+[INFO] Building  0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- clean:3.5.0:clean (default-clean) @ backend ---
+[INFO] Deleting /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/target
+[INFO]
+[INFO] --- resources:3.5.0:resources (default-resources) @ backend ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO]
+[INFO] --- compiler:3.15.0:compile (default-compile) @ backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 55 source files with javac [debug parameters release 17] to target/classes
+[INFO] /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/src/main/java/com/shipshape/backend/service/DependencyManifestParser.java: /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/src/main/java/com/shipshape/backend/service/DependencyManifestParser.java uses or overrides a deprecated API.
+[INFO] /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/src/main/java/com/shipshape/backend/service/DependencyManifestParser.java: Recompile with -Xlint:deprecation for details.
+[INFO]
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ backend ---
+[INFO] Copying 114 resources from src/test/resources to target/test-classes
+[INFO]
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 39 source files with javac [debug parameters release 17] to target/test-classes
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.shipshape.backend.dto.FindingStatusTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.shipshape.backend.dto.FindingStatusTest
+[INFO] Running com.shipshape.backend.BackendApplicationTests
+00:49:56.609 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.shipshape.backend.BackendApplicationTests]: BackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:49:56.655 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.BackendApplicationTests
+00:49:56.685 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.shipshape.backend.BackendApplicationTests]: BackendApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+00:49:56.686 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.BackendApplicationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:56.797+03:00  INFO 11955 --- [backend] [           main] c.s.backend.BackendApplicationTests      : Starting BackendApplicationTests using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:56.798+03:00  INFO 11955 --- [backend] [           main] c.s.backend.BackendApplicationTests      : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:57.241+03:00  INFO 11955 --- [backend] [           main] c.s.backend.BackendApplicationTests      : Started BackendApplicationTests in 0.538 seconds (process running for 1.08)
+Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.005 s -- in com.shipshape.backend.BackendApplicationTests
+[INFO] Running com.shipshape.backend.util.UrlValidatorTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.shipshape.backend.util.UrlValidatorTest
+[INFO] Running com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+2026-12-04T00:49:57.587+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest]: ProjectAnalyzerIsolationIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:57.595+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+2026-12-04T00:49:57.596+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest]: ProjectAnalyzerIsolationIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:57.597+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:57.644+03:00  INFO 11955 --- [backend] [           main] .ProjectAnalyzerIsolationIntegrationTest : Starting ProjectAnalyzerIsolationIntegrationTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:57.644+03:00  INFO 11955 --- [backend] [           main] .ProjectAnalyzerIsolationIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:57.863+03:00  INFO 11955 --- [backend] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-04T00:49:57.871+03:00  INFO 11955 --- [backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T00:49:57.871+03:00  INFO 11955 --- [backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-04T00:49:57.891+03:00  INFO 11955 --- [backend] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 247 ms
+2026-12-04T00:49:57.978+03:00  INFO 11955 --- [backend] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 55449 (http) with context path '/'
+2026-12-04T00:49:57.981+03:00  INFO 11955 --- [backend] [           main] .ProjectAnalyzerIsolationIntegrationTest : Started ProjectAnalyzerIsolationIntegrationTest in 0.351 seconds (process running for 1.819)
+2026-12-04T00:49:58.029+03:00  INFO 11955 --- [backend] [1-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-04T00:49:58.029+03:00  INFO 11955 --- [backend] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-04T00:49:58.030+03:00  INFO 11955 --- [backend] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.141 s -- in com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+[INFO] Running com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest
+2026-12-04T00:49:58.726+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest]: IgnoreAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:58.729+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest
+2026-12-04T00:49:58.729+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest]: IgnoreAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:58.730+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:58.742+03:00  INFO 11955 --- [backend] [           main] c.s.b.i.IgnoreAnalysisIntegrationTest    : Starting IgnoreAnalysisIntegrationTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:58.742+03:00  INFO 11955 --- [backend] [           main] c.s.b.i.IgnoreAnalysisIntegrationTest    : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:58.856+03:00  INFO 11955 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T00:49:58.856+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T00:49:58.856+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-04T00:49:58.861+03:00  INFO 11955 --- [backend] [           main] c.s.b.i.IgnoreAnalysisIntegrationTest    : Started IgnoreAnalysisIntegrationTest in 0.129 seconds (process running for 2.699)
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.229 s -- in com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest
+[INFO] Running com.shipshape.backend.integration.ProjectAnalysisIntegrationTest
+2026-12-04T00:49:58.955+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.ProjectAnalysisIntegrationTest]: ProjectAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:58.956+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.ProjectAnalysisIntegrationTest
+2026-12-04T00:49:58.956+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.ProjectAnalysisIntegrationTest]: ProjectAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:58.957+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.ProjectAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s -- in com.shipshape.backend.integration.ProjectAnalysisIntegrationTest
+[INFO] Running com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+2026-12-04T00:49:59.027+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.DependencyAnalysisIntegrationTest]: DependencyAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.027+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+2026-12-04T00:49:59.028+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.DependencyAnalysisIntegrationTest]: DependencyAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.028+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.064 s -- in com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+[INFO] Running com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest
+2026-12-04T00:49:59.091+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest]: SpringConfigAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.092+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest
+2026-12-04T00:49:59.092+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest]: SpringConfigAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.093+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest
+[INFO] Running com.shipshape.backend.integration.SecretDetectionIntegrationTest
+2026-12-04T00:49:59.137+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.SecretDetectionIntegrationTest]: SecretDetectionIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.138+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.SecretDetectionIntegrationTest
+2026-12-04T00:49:59.138+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.SecretDetectionIntegrationTest]: SecretDetectionIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.139+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.SecretDetectionIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.shipshape.backend.integration.SecretDetectionIntegrationTest
+[INFO] Running com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest
+2026-12-04T00:49:59.157+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest]: EnvironmentAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.158+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest
+2026-12-04T00:49:59.159+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest]: EnvironmentAnalysisIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.160+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest
+[INFO] Running com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+2026-12-04T00:49:59.190+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.HealthReliabilityIntegrationTest]: HealthReliabilityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.190+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+2026-12-04T00:49:59.191+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.integration.HealthReliabilityIntegrationTest]: HealthReliabilityIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.191+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+[INFO] Running com.shipshape.backend.controller.HealthControllerTest
+2026-12-04T00:49:59.220+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.HealthControllerTest]: HealthControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.227+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.HealthControllerTest
+2026-12-04T00:49:59.227+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.HealthControllerTest]: HealthControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.228+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.HealthControllerTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:59.237+03:00  INFO 11955 --- [backend] [           main] c.s.b.controller.HealthControllerTest    : Starting HealthControllerTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:59.237+03:00  INFO 11955 --- [backend] [           main] c.s.b.controller.HealthControllerTest    : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:59.298+03:00  INFO 11955 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T00:49:59.298+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T00:49:59.298+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-04T00:49:59.300+03:00  INFO 11955 --- [backend] [           main] c.s.b.controller.HealthControllerTest    : Started HealthControllerTest in 0.07 seconds (process running for 3.139)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.084 s -- in com.shipshape.backend.controller.HealthControllerTest
+[INFO] Running com.shipshape.backend.controller.WebsiteCheckControllerTest
+2026-12-04T00:49:59.304+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.WebsiteCheckControllerTest]: WebsiteCheckControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.307+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.WebsiteCheckControllerTest
+2026-12-04T00:49:59.307+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.WebsiteCheckControllerTest]: WebsiteCheckControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.309+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.WebsiteCheckControllerTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:59.316+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.WebsiteCheckControllerTest       : Starting WebsiteCheckControllerTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:59.316+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.WebsiteCheckControllerTest       : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:59.431+03:00  INFO 11955 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T00:49:59.431+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T00:49:59.432+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-04T00:49:59.436+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.WebsiteCheckControllerTest       : Started WebsiteCheckControllerTest in 0.126 seconds (process running for 3.275)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.153 s -- in com.shipshape.backend.controller.WebsiteCheckControllerTest
+[INFO] Running com.shipshape.backend.controller.DockerfileAnalysisControllerTest
+2026-12-04T00:49:59.459+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.DockerfileAnalysisControllerTest]: DockerfileAnalysisControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.462+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.DockerfileAnalysisControllerTest
+2026-12-04T00:49:59.462+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.DockerfileAnalysisControllerTest]: DockerfileAnalysisControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.464+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.DockerfileAnalysisControllerTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:59.474+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.DockerfileAnalysisControllerTest : Starting DockerfileAnalysisControllerTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:59.474+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.DockerfileAnalysisControllerTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:59.578+03:00  INFO 11955 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T00:49:59.578+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T00:49:59.578+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-04T00:49:59.585+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.DockerfileAnalysisControllerTest : Started DockerfileAnalysisControllerTest in 0.119 seconds (process running for 3.423)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.140 s -- in com.shipshape.backend.controller.DockerfileAnalysisControllerTest
+[INFO] Running com.shipshape.backend.controller.ProjectAnalysisControllerTest
+2026-12-04T00:49:59.599+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.ProjectAnalysisControllerTest]: ProjectAnalysisControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.602+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.ProjectAnalysisControllerTest
+2026-12-04T00:49:59.602+03:00  INFO 11955 --- [backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.shipshape.backend.controller.ProjectAnalysisControllerTest]: ProjectAnalysisControllerTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-04T00:49:59.604+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.controller.ProjectAnalysisControllerTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:49:59.612+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.ProjectAnalysisControllerTest    : Starting ProjectAnalysisControllerTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:49:59.612+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.ProjectAnalysisControllerTest    : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:49:59.701+03:00  INFO 11955 --- [backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-04T00:49:59.701+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-04T00:49:59.701+03:00  INFO 11955 --- [backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-04T00:49:59.704+03:00  INFO 11955 --- [backend] [           main] c.s.b.c.ProjectAnalysisControllerTest    : Started ProjectAnalysisControllerTest in 0.099 seconds (process running for 3.543)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.119 s -- in com.shipshape.backend.controller.ProjectAnalysisControllerTest
+[INFO] Running com.shipshape.backend.service.SpringConfigurationAnalysisServiceTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.039 s -- in com.shipshape.backend.service.SpringConfigurationAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.WebsiteCheckServiceTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.shipshape.backend.service.WebsiteCheckServiceTest
+[INFO] Running com.shipshape.backend.service.DependencyAnalysisServiceTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.062 s -- in com.shipshape.backend.service.DependencyAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.IgnorePatternMatcherTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.shipshape.backend.service.IgnorePatternMatcherTest
+[INFO] Running com.shipshape.backend.service.ProjectAnalysisServiceTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.shipshape.backend.service.ProjectAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.EnvironmentProjectAnalyzerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.EnvironmentProjectAnalyzerTest
+[INFO] Running com.shipshape.backend.service.SecretDetectionServiceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.shipshape.backend.service.SecretDetectionServiceTest
+[INFO] Running com.shipshape.backend.service.HealthReliabilityAnalysisServiceTest
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.shipshape.backend.service.HealthReliabilityAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.DependencyProjectAnalyzerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.DependencyProjectAnalyzerTest
+[INFO] Running com.shipshape.backend.service.ProjectInputServiceTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in com.shipshape.backend.service.ProjectInputServiceTest
+[INFO] Running com.shipshape.backend.service.WebsiteCheckDeadlineTest
+Redirect chain returned after 705 ms
+Blocked DNS returned after 505 ms
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.998 s -- in com.shipshape.backend.service.WebsiteCheckDeadlineTest
+[INFO] Running com.shipshape.backend.service.PinnedWebsiteHttpTransportTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.813 s -- in com.shipshape.backend.service.PinnedWebsiteHttpTransportTest
+[INFO] Running com.shipshape.backend.service.ComposeAnalysisServiceTest
+[INFO] Tests run: 36, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.shipshape.backend.service.ComposeAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.NpmVersionSpecTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.NpmVersionSpecTest
+[INFO] Running com.shipshape.backend.service.ProjectAnalyzerIsolationTest
+Controlled project deadline returned in 400 ms for a 400 ms budget
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.695 s -- in com.shipshape.backend.service.ProjectAnalyzerIsolationTest
+[INFO] Running com.shipshape.backend.service.WebsiteCheckServiceMoreTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.326 s -- in com.shipshape.backend.service.WebsiteCheckServiceMoreTest
+[INFO] Running com.shipshape.backend.service.SecretProjectAnalyzerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.shipshape.backend.service.SecretProjectAnalyzerTest
+[INFO] Running com.shipshape.backend.service.IgnoreFileAnalysisServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.shipshape.backend.service.IgnoreFileAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.DependencyManifestParserTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.shipshape.backend.service.DependencyManifestParserTest
+[INFO] Running com.shipshape.backend.service.ResourceAdmissionIntegrationTest
+2026-12-04T00:50:06.865+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.service.ResourceAdmissionIntegrationTest
+2026-12-04T00:50:06.866+03:00  INFO 11955 --- [backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.shipshape.backend.BackendApplication for test class com.shipshape.backend.service.ResourceAdmissionIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-04T00:50:06.874+03:00  INFO 11955 --- [backend] [           main] c.s.b.s.ResourceAdmissionIntegrationTest : Starting ResourceAdmissionIntegrationTest using Java 17.0.12 with PID 11955 (started by ibrahim in /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend)
+2026-12-04T00:50:06.874+03:00  INFO 11955 --- [backend] [           main] c.s.b.s.ResourceAdmissionIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T00:50:06.931+03:00  INFO 11955 --- [backend] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-04T00:50:06.931+03:00  INFO 11955 --- [backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T00:50:06.931+03:00  INFO 11955 --- [backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-04T00:50:06.937+03:00  INFO 11955 --- [backend] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 62 ms
+2026-12-04T00:50:06.999+03:00  INFO 11955 --- [backend] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 55458 (http) with context path '/'
+2026-12-04T00:50:07.000+03:00  INFO 11955 --- [backend] [           main] c.s.b.s.ResourceAdmissionIntegrationTest : Started ResourceAdmissionIntegrationTest in 0.132 seconds (process running for 10.839)
+2026-12-04T00:50:07.003+03:00  INFO 11955 --- [backend] [1-auto-2-exec-1] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-04T00:50:07.003+03:00  INFO 11955 --- [backend] [1-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-04T00:50:07.004+03:00  INFO 11955 --- [backend] [1-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in com.shipshape.backend.service.ResourceAdmissionIntegrationTest
+[INFO] Running com.shipshape.backend.service.WebsiteTransportLimitsTest
+Progressing headers returned after 502 ms
+Headers without body returned after 1 ms
+Stalled headers returned after 501 ms
+Stalled TLS returned after 204 ms
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.295 s -- in com.shipshape.backend.service.WebsiteTransportLimitsTest
+[INFO] Running com.shipshape.backend.service.EnvironmentConfigurationServiceTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.shipshape.backend.service.EnvironmentConfigurationServiceTest
+[INFO] Running com.shipshape.backend.service.DockerfileAnalysisServiceTest
+[INFO] Tests run: 94, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in com.shipshape.backend.service.DockerfileAnalysisServiceTest
+[INFO] Running com.shipshape.backend.service.SpringConfigParserTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.shipshape.backend.service.SpringConfigParserTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 453, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO]
+[INFO] --- jar:3.5.1:jar (default-jar) @ backend ---
+[INFO] Building jar: /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/target/backend-0.0.1-SNAPSHOT.jar
+[INFO]
+[INFO] --- spring-boot:4.1.2:repackage (repackage) @ backend ---
+[INFO] Replacing main artifact /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/target/backend-0.0.1-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to /private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/dockerfile-analysis-fix/backend/target/backend-0.0.1-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  15.338 s
+[INFO] Finished at: 2026-12-04T00:50:09+03:00
+[INFO] ------------------------------------------------------------------------

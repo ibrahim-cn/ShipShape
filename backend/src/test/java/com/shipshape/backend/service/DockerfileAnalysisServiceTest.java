@@ -765,8 +765,665 @@ class DockerfileAnalysisServiceTest {
         assertEquals("NOT_CHECKED", status(response, "Base Image Tag"));
     }
 
+    @Test
+    void unbracedVariableBaseImageIsNotChecked() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM $BASE_IMAGE
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("NOT_CHECKED", status(response, "Base Image Tag"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void unbracedVariableBaseImageWithTagIsNotChecked() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM $BASE_IMAGE:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("NOT_CHECKED", status(response, "Base Image Tag"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void unbracedVariableUserIsNotChecked() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                USER $APP_USER
+                WORKDIR /app
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("NOT_CHECKED", status(response, "Final Stage User"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void escapedVariableReferenceIsTreatedAsLiteral() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                USER \\$APP_USER
+                WORKDIR /app
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Final Stage User"));
+    }
+
+    @Test
+    void broadCopyWithOwnershipFlagWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY --chown=node . .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void broadCopyWithRelativeDestinationWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY . ./app
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void broadCopyJsonFormWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY [".", "."]
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void broadCopyJsonUnicodeDotWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY ["\\u002e", "."]
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void broadCopyWithMultipleSourcesWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY . package.json /app
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void broadCopyWithShellQuotesWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY "." "./app"
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void copyFromStageWithBroadOperandsDoesNotWarnAsContextCopy() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20 AS build
+                RUN npm run build
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY --from=build . .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "COPY and ADD Usage"));
+    }
+
+    @Test
+    void bareHealthcheckCmdWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Health Check"));
+    }
+
+    @Test
+    void healthcheckCmdWithOptionsButNoCommandWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK --interval=30s CMD
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Health Check"));
+    }
+
+    @Test
+    void heredocBodyDoesNotCreateFakeStages() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20-alpine AS build
+                RUN <<EOF
+                FROM evil:latest
+                USER root
+                HEALTHCHECK NONE
+                EOF
+                FROM node:20-alpine
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("PASS", status(response, "Health Check"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void unterminatedHeredocIsNotCheckedWithoutFakeStages() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                RUN <<EOF
+                USER root
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void malformedHeredocIsNotCheckedConservatively() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                RUN <<'EOF
+                FROM evil:latest
+                USER root
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void commentAndBlankLineInsideContinuationAreIgnored() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo safe \\
+
+                # chmod 777 /app
+                && echo done
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Dangerous Permissions"));
+        assertTrue(response.getFindings().stream()
+                .noneMatch(finding -> "Unsupported Syntax".equals(finding.getName())));
+        assertEquals("PASS", response.getOverallStatus());
+    }
+
+    @Test
+    void quotedHeredocSkipsBody() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN <<'EOF'
+                FROM evil:latest
+                USER root
+                HEALTHCHECK NONE
+                EOF
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("PASS", status(response, "Health Check"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void tabStrippingHeredocSkipsBody() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN <<-EOF
+                \tFROM evil:latest
+                \tUSER root
+                \tEOF
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void multipleHeredocsSkipEachBody() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN cat <<FIRST <<SECOND
+                echo first
+                FIRST
+                FROM evil:latest
+                SECOND
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void escapedHeredocDelimiterSkipsBody() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN cat <<\\EOF
+                FROM evil:latest
+                USER root
+                HEALTHCHECK NONE
+                EOF
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("PASS", status(response, "Health Check"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void spacedHeredocDelimiterSkipsBody() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN cat << EOF
+                FROM evil:latest
+                USER root
+                HEALTHCHECK NONE
+                EOF
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Base Image Tag"));
+        assertEquals("PASS", status(response, "Final Stage User"));
+        assertEquals("PASS", status(response, "Health Check"));
+        assertEquals("NOT_CHECKED", status(response, "Unsupported Syntax"));
+        assertEquals("NOT_CHECKED", response.getOverallStatus());
+    }
+
+    @Test
+    void hereStringDoesNotHideFollowingInstructions() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo <<<not-a-heredoc
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Startup Command"));
+        assertTrue(response.getFindings().stream()
+                .noneMatch(finding -> "Unsupported Syntax".equals(finding.getName())));
+        assertEquals("PASS", response.getOverallStatus());
+    }
+
+    @Test
+    void arithmeticShiftDoesNotHideFollowingInstructions() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo $((1<<x))
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Startup Command"));
+        assertTrue(response.getFindings().stream()
+                .noneMatch(finding -> "Unsupported Syntax".equals(finding.getName())));
+        assertEquals("PASS", response.getOverallStatus());
+    }
+
+    @Test
+    void shellCommentHeredocTextDoesNotHideFollowingInstructions() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo ok # <<EOF
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Startup Command"));
+        assertTrue(response.getFindings().stream()
+                .noneMatch(finding -> "Unsupported Syntax".equals(finding.getName())));
+        assertEquals("PASS", response.getOverallStatus());
+    }
+
+    @Test
+    void zeroPaddedNumericRootUserWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                USER 00:00
+                WORKDIR /app
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Final Stage User"));
+    }
+
+    @Test
+    void zeroPaddedNumericNonRootUserPasses() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                USER 0001:0001
+                WORKDIR /app
+                HEALTHCHECK CMD true
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Final Stage User"));
+    }
+
+    @Test
+    void chmodTextMentionDoesNotWarn() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo chmod 777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void chmodTextInsideQuotedShellStringDoesNotWarn() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo "a; chmod 777 /app"
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("PASS", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void longRecursiveChmodWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN chmod --recursive 777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void symbolicPlusRwxChmodWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN chmod +rwx /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void symbolicUgoPlusRwxChmodWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN chmod ugo+rwx /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void chmodAfterShellBoundaryWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo ok && chmod 777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void chmodAfterBackgroundBoundaryWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN echo ok & chmod 777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void chmodWithEnvironmentAssignmentWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN FOO=1 chmod 777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void chmodAfterThenWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN if true; then chmod 777 /app; fi
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void specialBitChmodWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                RUN chmod 4777 /app
+                COPY package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void copySpecialBitChmodWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY --chmod=4777 package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
+    @Test
+    void copyChmodPlusRwxWarns() {
+        DockerfileAnalysisResponse response = service.analyze("""
+                FROM node:20
+                WORKDIR /app
+                USER node
+                HEALTHCHECK CMD true
+                COPY --chmod=+rwx package.json .
+                CMD ["node", "server.js"]
+                """);
+
+        assertEquals("WARNING", status(response, "Dangerous Permissions"));
+    }
+
     private String status(DockerfileAnalysisResponse response, String name) {
         return finding(response, name).getStatus();
+    }
+
+    @Test
+    void literalMetadataDoesNotConsumeLaterInstructions() {
+        var response = service.analyze("FROM node:20\nENV MARKER=<<DOC\nUSER root\nCMD [\"node\"]\n");
+        assertEquals("WARNING", status(response, "Final Stage User"));
+        assertEquals("PASS", status(response, "Startup Command"));
+    }
+
+    @Test
+    void permissionRuleIgnoresFilenameAndCommentButReadsPrefixedCommand() {
+        String base = "FROM node:20\nCOPY data--chmod=777 /app/\nRUN echo ok # ; chmod 777 /app\n";
+        assertEquals("PASS", status(service.analyze(base), "Dangerous Permissions"));
+        assertEquals("WARNING", status(service.analyze(base + "RUN sudo -E chmod 0777 /app\n"), "Dangerous Permissions"));
     }
 
     private Finding finding(DockerfileAnalysisResponse response, String name) {

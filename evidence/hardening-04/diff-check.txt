@@ -1,0 +1,10 @@
+git diff --check exit=0
+ M README.md
+ M api/api-design.md
+ M architecture/component-design.md
+ M backend/src/main/java/com/shipshape/backend/service/DockerfileAnalysisService.java
+ M backend/src/main/java/com/shipshape/backend/service/DockerfileProjectAnalyzer.java
+ M backend/src/main/java/com/shipshape/backend/service/ProjectAnalysisService.java
+ M backend/src/test/java/com/shipshape/backend/service/DockerfileAnalysisServiceTest.java
+ M backend/src/test/java/com/shipshape/backend/service/ProjectAnalysisServiceTest.java
+?? evidence/hardening-04/

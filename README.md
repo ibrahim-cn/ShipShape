@@ -13,7 +13,7 @@ Basic deployment checks are easy to overlook when website behavior, container de
 | Workflow | What it checks |
 |---|---|
 | **Website Check** | Reachability, upstream HTTP status, elapsed time across redirects, final HTTPS use, and basic checks for HSTS, Content Security Policy, and X-Content-Type-Options. |
-| **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Unknown instruction keywords add an optional Unsupported Syntax finding. |
+| **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Bounded parsing handles variable references, heredocs, COPY/ADD operand forms, continuations, and broad permission patterns; unsupported or skipped syntax is reported explicitly. |
 | **Project Analysis** | Select multiple files and edit their project-relative paths. Eight static modules cover Dockerfile, Compose, secrets, environment configuration, ignore files, Spring Boot configuration, dependency manifests, and health/reliability settings. |
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
@@ -97,9 +97,13 @@ CMD ["node", "server.js"]
 
 This is text for the analyzer, not a build recipe for ShipShape. The recorded standalone result had eight passing core findings.
 
+The analyzer recognizes `$VAR` and `${VAR}` references, zero-padded numeric root users, and broad sources in flagged or JSON `COPY` forms. It skips detected heredocs and reports `DOCKER.SYNTAX` as `NOT_CHECKED`. It does not execute the file or interpret arbitrary shell scripts.
+
 ### Project Analysis
 
 Select `Dockerfile`, `compose.yml`, and `application-prod.properties` from the [corrected fixture](backend/src/test/resources/health-reliability/corrected/). Set the properties file's relative path to `src/main/resources/application-prod.properties`, then select **Analyze Project**. The recorded run retained the path in the inventory and returned `HEALTH_RELIABILITY=PASS` with incomplete overall coverage.
+
+Blank or oversized Dockerfiles are reported as `DOCKERFILE.EMPTY` or `DOCKERFILE.LIMIT` and marked `PARSE_ERROR` in the inventory. The standalone Dockerfile endpoint keeps its HTTP 400 validation for those inputs.
 
 ## Screenshots
 

@@ -1,0 +1,506 @@
+{
+  "source": "MULTIPART_FILES",
+  "projectName": "uploaded-project",
+  "overallStatus": "NOT_CHECKED",
+  "coverageComplete": false,
+  "implementedModules": [
+    "DOCKERFILE",
+    "COMPOSE",
+    "SECRETS",
+    "ENVIRONMENT",
+    "IGNORE",
+    "SPRING_CONFIG",
+    "DEPENDENCIES",
+    "HEALTH_RELIABILITY"
+  ],
+  "incompleteModules": [
+    "DOCKERFILE",
+    "COMPOSE",
+    "SECRETS",
+    "ENVIRONMENT",
+    "IGNORE",
+    "SPRING_CONFIG",
+    "DEPENDENCIES",
+    "HEALTH_RELIABILITY",
+    "CI_CD",
+    "VULNERABILITIES"
+  ],
+  "notCheckedModules": [
+    "DOCKERFILE",
+    "COMPOSE",
+    "SECRETS",
+    "ENVIRONMENT",
+    "IGNORE",
+    "SPRING_CONFIG",
+    "DEPENDENCIES",
+    "HEALTH_RELIABILITY",
+    "CI_CD",
+    "VULNERABILITIES"
+  ],
+  "findings": [
+    {
+      "category": "DOCKERFILE",
+      "explanation": "The Dockerfile exceeds the supported analysis length and was not analyzed.",
+      "filePath": "Dockerfile",
+      "limitations": [
+        "Dockerfile files are analyzed as text and are never executed."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Dockerfile Analysis",
+      "recommendation": "Reduce the Dockerfile to within the supported limit.",
+      "ruleId": "DOCKERFILE.LIMIT",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Reduce the Dockerfile to within the supported limit."
+    },
+    {
+      "category": "COMPOSE",
+      "explanation": "No recognized Compose file was found in the uploaded project files.",
+      "filePath": null,
+      "limitations": [
+        "Compose files are analyzed as YAML data and are never executed with Docker Compose."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Compose Analysis",
+      "recommendation": "Upload a compose.yaml, compose.yml, docker-compose.yaml, or docker-compose.yml file.",
+      "ruleId": "COMPOSE.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Upload a compose.yaml, compose.yml, docker-compose.yaml, or docker-compose.yml file."
+    },
+    {
+      "category": "SECRETS",
+      "explanation": "The secret scanner reached a content or finding limit, so coverage is incomplete even though earlier findings were kept.",
+      "filePath": "Dockerfile",
+      "limitations": [
+        "Raw credential values are never returned.",
+        "Static pattern detection does not prove that a credential is valid or active.",
+        "References to external secret stores are not resolved.",
+        "A successful scan does not imply that the project is production-ready."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Secret Scan Limit",
+      "recommendation": "Split very large files or lines and resubmit them for a complete static scan.",
+      "ruleId": "SECRET.LIMIT",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Split very large files or lines and resubmit them for a complete static scan."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "A file exceeded the bounded environment analysis limits.",
+      "filePath": "Dockerfile",
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Environment Analysis Limit",
+      "recommendation": "Split the file into smaller text files and resubmit it.",
+      "ruleId": "ENVIRONMENT.LIMIT",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Split the file into smaller text files and resubmit it."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "No dotenv file was available for structure validation.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Environment File Structure",
+      "recommendation": "Upload a .env or .env variant if dotenv configuration is part of this project.",
+      "ruleId": "ENV-001",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Upload a .env or .env variant if dotenv configuration is part of this project."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "No complete set of recognized environment references was available to compare.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Undeclared Environment References",
+      "recommendation": "Supply the relevant reference-bearing configuration.",
+      "ruleId": "ENV-002",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply the relevant reference-bearing configuration."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "No complete set of declarations was available for checking empty required variables.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Empty Required Variables",
+      "recommendation": "Supply the relevant environment declarations.",
+      "ruleId": "ENV-003",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply the relevant environment declarations."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "No environment example file was available for consistency comparison.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Environment Example Consistency",
+      "recommendation": "Provide a .env.example file with non-sensitive placeholders if example consistency is expected.",
+      "ruleId": "ENV-004",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Provide a .env.example file with non-sensitive placeholders if example consistency is expected."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "No Compose file was available for env_file reference analysis.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Compose Environment File References",
+      "recommendation": "Upload a Compose file if Compose environment files are part of this project.",
+      "ruleId": "ENV-005",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Upload a Compose file if Compose environment files are part of this project."
+    },
+    {
+      "category": "ENVIRONMENT",
+      "explanation": "References could not be fully classified with the available input.",
+      "filePath": null,
+      "limitations": [
+        "Raw environment values, fallback values, and custom error messages are never returned.",
+        "Runtime environment variables and external secret stores are not resolved.",
+        "Static configuration analysis does not prove that a deployment has valid environment values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Required, Optional, and Default References",
+      "recommendation": "Resubmit supported configuration and source files.",
+      "ruleId": "ENV-007",
+      "serviceIdentifier": null,
+      "severity": "INFO",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Resubmit supported configuration and source files."
+    },
+    {
+      "category": "IGNORE",
+      "explanation": "No Git or Docker ignore policy was uploaded.",
+      "filePath": null,
+      "limitations": [
+        "Match results apply to the uploaded policies and paths or representative probes, not to a live working tree or build.",
+        "Git index, history, and external exclude sources are unavailable. A sensitive filename does not establish that it contains a credential.",
+        "Paths are matched case-sensitively using supported syntax. No uploaded content is executed."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Ignore Analysis Input",
+      "recommendation": "Supply supported text policies, local build inputs, or a smaller project as applicable.",
+      "ruleId": "IGNORE.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported text policies, local build inputs, or a smaller project as applicable."
+    },
+    {
+      "category": "IGNORE",
+      "explanation": "No root Git ignore policy was uploaded.",
+      "filePath": null,
+      "limitations": [
+        "Match results apply to the uploaded policies and paths or representative probes, not to a live working tree or build.",
+        "Git index, history, and external exclude sources are unavailable. A sensitive filename does not establish that it contains a credential.",
+        "Paths are matched case-sensitively using supported syntax. No uploaded content is executed."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Git Ignore Policy",
+      "recommendation": "Supply supported text policies, local build inputs, or a smaller project as applicable.",
+      "ruleId": "IGNORE-001",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported text policies, local build inputs, or a smaller project as applicable."
+    },
+    {
+      "category": "IGNORE",
+      "explanation": "No ignore policy was uploaded for this Docker build context.",
+      "filePath": "Dockerfile",
+      "limitations": [
+        "Match results apply to the uploaded policies and paths or representative probes, not to a live working tree or build.",
+        "Git index, history, and external exclude sources are unavailable. A sensitive filename does not establish that it contains a credential.",
+        "Paths are matched case-sensitively using supported syntax. No uploaded content is executed."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Docker Ignore Policy",
+      "recommendation": "Supply supported text policies, local build inputs, or a smaller project as applicable.",
+      "ruleId": "IGNORE-002",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported text policies, local build inputs, or a smaller project as applicable."
+    },
+    {
+      "category": "SPRING_CONFIG",
+      "explanation": "No supported application configuration was uploaded.",
+      "filePath": null,
+      "limitations": [
+        "Only supplied configuration in the same upload directory is considered; runtime profile activation is not verified.",
+        "Placeholders, external imports, runtime overrides, and deployment topology are not resolved.",
+        "Findings describe static configuration and never include raw setting values."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Production Configuration Coverage",
+      "recommendation": "Supply a supported production profile and its base configuration.",
+      "ruleId": "SPRING-001",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply a supported production profile and its base configuration."
+    },
+    {
+      "category": "DEPENDENCIES",
+      "explanation": "No supported Maven or npm manifest was supplied.",
+      "filePath": null,
+      "limitations": [
+        "Static analysis covers supported direct declarations and supplied lock metadata, not an installed dependency graph.",
+        "Parent POMs, external BOMs, registries, artifacts, and runtime build settings are not resolved.",
+        "Dependency names, version values, registry URLs, and parser details are withheld from findings."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": "dependency-metadata (values withheld)",
+      "name": "Manifest Structure",
+      "recommendation": "Supply a valid supported POM, npm manifest, or lockfile.",
+      "ruleId": "DEP-001",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply a valid supported POM, npm manifest, or lockfile."
+    },
+    {
+      "category": "HEALTH_RELIABILITY",
+      "explanation": "No supported Spring Boot application configuration was uploaded.",
+      "filePath": null,
+      "limitations": [
+        "Health and reliability checks inspect supplied static configuration only; runtime health is not verified.",
+        "Framework and container-runtime defaults are not treated as explicit production configuration.",
+        "Healthcheck, dependency, and resource settings are never executed or enforced by this analysis."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Spring Health Configuration",
+      "recommendation": "Supply supported, unambiguous text configuration within the analysis limits.",
+      "ruleId": "HEALTH_RELIABILITY.SPRING.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported, unambiguous text configuration within the analysis limits."
+    },
+    {
+      "category": "HEALTH_RELIABILITY",
+      "explanation": "No supported Docker Compose file was uploaded.",
+      "filePath": null,
+      "limitations": [
+        "Health and reliability checks inspect supplied static configuration only; runtime health is not verified.",
+        "Framework and container-runtime defaults are not treated as explicit production configuration.",
+        "Healthcheck, dependency, and resource settings are never executed or enforced by this analysis."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Compose Reliability Configuration",
+      "recommendation": "Supply supported, unambiguous text configuration within the analysis limits.",
+      "ruleId": "HEALTH_RELIABILITY.COMPOSE.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported, unambiguous text configuration within the analysis limits."
+    },
+    {
+      "category": "HEALTH_RELIABILITY",
+      "explanation": "A Dockerfile healthcheck analysis limit was reached; coverage is incomplete.",
+      "filePath": "Dockerfile",
+      "limitations": [
+        "Health and reliability checks inspect supplied static configuration only; runtime health is not verified.",
+        "Framework and container-runtime defaults are not treated as explicit production configuration.",
+        "Healthcheck, dependency, and resource settings are never executed or enforced by this analysis."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Dockerfile Healthcheck Limit",
+      "recommendation": "Supply supported, unambiguous text configuration within the analysis limits.",
+      "ruleId": "HEALTH_RELIABILITY.LIMIT",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Supply supported, unambiguous text configuration within the analysis limits."
+    },
+    {
+      "category": "CI_CD",
+      "explanation": "The CI_CD analysis category is not implemented in this task.",
+      "filePath": null,
+      "limitations": [
+        "Incomplete analysis coverage is reported explicitly instead of assuming PASS."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "CI_CD Analysis",
+      "recommendation": "Do not treat this category as production-ready.",
+      "ruleId": "COVERAGE.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Do not treat this category as production-ready."
+    },
+    {
+      "category": "VULNERABILITIES",
+      "explanation": "The VULNERABILITIES analysis category is not implemented in this task.",
+      "filePath": null,
+      "limitations": [
+        "Incomplete analysis coverage is reported explicitly instead of assuming PASS."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "VULNERABILITIES Analysis",
+      "recommendation": "Do not treat this category as production-ready.",
+      "ruleId": "COVERAGE.NOT_CHECKED",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Do not treat this category as production-ready."
+    },
+    {
+      "category": "INPUT",
+      "explanation": "No uploaded file matched a currently implemented analyzer.",
+      "filePath": null,
+      "limitations": [
+        "Missing input is reported as not checked rather than PASS or NOT_APPLICABLE."
+      ],
+      "lineNumber": null,
+      "maskedEvidence": null,
+      "name": "Analyzable Files",
+      "recommendation": "Upload a Dockerfile, Compose file, configuration, or supported source file to use the implemented static rules.",
+      "ruleId": "INPUT.NO_ANALYZABLE_FILE",
+      "serviceIdentifier": null,
+      "severity": "LOW",
+      "status": "NOT_CHECKED",
+      "suggestedAction": "Upload a Dockerfile, Compose file, configuration, or supported source file to use the implemented static rules."
+    }
+  ],
+  "modules": [
+    {
+      "module": "DOCKERFILE",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "COMPOSE",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "SECRETS",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "ENVIRONMENT",
+      "status": "NOT_CHECKED",
+      "findingCount": 7
+    },
+    {
+      "module": "IGNORE",
+      "status": "NOT_CHECKED",
+      "findingCount": 3
+    },
+    {
+      "module": "SPRING_CONFIG",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "DEPENDENCIES",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "HEALTH_RELIABILITY",
+      "status": "NOT_CHECKED",
+      "findingCount": 3
+    },
+    {
+      "module": "CI_CD",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    },
+    {
+      "module": "VULNERABILITIES",
+      "status": "NOT_CHECKED",
+      "findingCount": 1
+    }
+  ],
+  "inventory": [
+    {
+      "path": "Dockerfile",
+      "type": "DOCKERFILE",
+      "sizeBytes": 100001,
+      "textContent": true,
+      "analyzed": false,
+      "analysisStatus": "PARSE_ERROR"
+    }
+  ],
+  "limitations": [
+    "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
+    "Dockerfile, Docker Compose, static secret text, environment configuration, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability rules are implemented in the shared project pipeline.",
+    "Health and reliability checks inspect supplied static configuration only; runtime health, container enforcement, and platform behavior are not verified.",
+    "A passing static secret scan does not prove that credentials are valid, active, or that the project is production-ready.",
+    "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
+    "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
+    "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
+    "ZIP input and GitHub repository input are not implemented.",
+    "Uploaded files are not executed, built, or sent to external services.",
+    "A timed-out analyzer is asked to stop. If it ignores interruption, it retains worker and upload capacity until it exits."
+  ]
+}

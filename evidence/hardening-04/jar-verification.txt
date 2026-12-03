@@ -1,0 +1,34 @@
+backend-0.0.1-SNAPSHOT.jar
+bytes=22666420
+sha256=f7aca91880857f332574b5640b1ef52bc5fbf80f18c3a141db271bc072d0eb20
+Manifest-Version: 1.0
+Created-By: Maven JAR Plugin 3.5.1
+Java-Version: 17
+Build-Jdk-Spec: 17
+Implementation-Title:
+Implementation-Version: 0.0.1-SNAPSHOT
+Main-Class: org.springframework.boot.loader.launch.JarLauncher
+Start-Class: com.shipshape.backend.BackendApplication
+Spring-Boot-Version: 4.1.2
+Spring-Boot-Classes: BOOT-INF/classes/
+Spring-Boot-Lib: BOOT-INF/lib/
+Spring-Boot-Classpath-Index: BOOT-INF/classpath.idx
+Spring-Boot-Layers-Index: BOOT-INF/layers.idx
+
+Changed classes in JAR:
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$BaseReference.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$CopyInputs.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$CopyOperands.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$HealthcheckOptions.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$Heredoc.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$HeredocScan.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$Instruction.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$LeadingFlags.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService$Stage.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileAnalysisService.class
+BOOT-INF/classes/com/shipshape/backend/service/DockerfileProjectAnalyzer.class
+BOOT-INF/classes/com/shipshape/backend/service/ProjectAnalysisService$1.class
+BOOT-INF/classes/com/shipshape/backend/service/ProjectAnalysisService$AnalyzerBudget.class
+BOOT-INF/classes/com/shipshape/backend/service/ProjectAnalysisService$AnalyzerTask.class
+BOOT-INF/classes/com/shipshape/backend/service/ProjectAnalysisService$ModuleResult.class
+BOOT-INF/classes/com/shipshape/backend/service/ProjectAnalysisService.class

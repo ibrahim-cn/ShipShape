@@ -218,11 +218,17 @@ The following example is illustrative. Actual values depend on the submitted URL
 
 - Reject content that is null, blank, or larger than 100,000 characters.
 - Parse the content as text without executing any instruction.
-- Ignore blank lines and full-line comments.
+- Ignore blank lines, full-line comments, and blank or comment lines inside backslash continuations.
 - Handle leading whitespace, case-insensitive instruction names, CRLF line endings, and backslash line continuations.
+- Treat unescaped `$NAME` and `${NAME}` references as unresolved. An escaped `\$` remains a literal character.
+- Skip detected heredocs, including quoted, escaped, tab-stripping, and multiple delimiters. Emit `DOCKER.SYNTAX` as `NOT_CHECKED`; a detected malformed or unterminated heredoc stops further instruction parsing. This is a bounded text scan, not a shell or BuildKit parser.
+- Parse `COPY`/`ADD` flags and operand forms for broad-context detection. Stage-to-stage `--from` copies are excluded from build-context checks.
+- Treat `USER root` and all-zero numeric user IDs, including zero-padded forms, as root.
+- Detect explicit broad `chmod` and `COPY`/`ADD` `--chmod` patterns segment by segment, including recursive, symbolic `+rwx`, and `ugo+rwx` forms. Arbitrary shell text is not interpreted.
+- Treat a bare `HEALTHCHECK CMD` as a warning rather than a passing health check.
 - Build a final-stage chain by following `FROM <earlier-stage-alias>` references; unrelated earlier stages are not treated as inherited configuration.
 - Return one finding for each of the eight core rules and an aggregate overall status.
-- Append an Unsupported Syntax finding only when an instruction keyword is outside the supported subset.
+- Append one Unsupported Syntax finding when a heredoc is skipped or an instruction keyword is outside the supported subset.
 - Return evidence only as `KEYWORD [line N]`. Instruction arguments are never returned.
 
 **Static Analysis Rules:**
@@ -230,14 +236,14 @@ The following example is illustrative. Actual values depend on the submitted URL
 | Rule ID | Name | Result logic | Severity |
 |---|---|---|---|
 | `DOCKER-001` | FROM Instruction | Missing or unreadable base reference produces `FAIL`; a readable base reference passes a limited structural check. | `HIGH` on `FAIL`, `INFO` on `PASS` |
-| `DOCKER-002` | Base Image Tag | Explicit `:latest` or a missing tag produces `WARNING`; variable references produce `NOT_CHECKED`; digest, explicit version, `scratch`, and stage-alias references pass with limitations. No registry lookup is performed. | `MEDIUM` on latest/missing tag, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
-| `DOCKER-003` | Final Stage User | `USER root` or `USER 0` in the final-stage chain produces `WARNING`; a literal non-root user passes; missing or variable users produce `NOT_CHECKED`. | `HIGH` on root, `MEDIUM` when user is absent, `LOW` when a user value is unresolved, `INFO` on pass |
+| `DOCKER-002` | Base Image Tag | Explicit `:latest` or a missing tag produces `WARNING`; unescaped `$NAME`/`${NAME}` references produce `NOT_CHECKED`; digest, explicit version, `scratch`, and stage-alias references pass with limitations. No registry lookup is performed. | `MEDIUM` on latest/missing tag, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DOCKER-003` | Final Stage User | `USER root` or an all-zero numeric UID, including zero-padded forms such as `00`, in the final-stage chain produces `WARNING`; a literal non-root user passes; missing or unresolved variable users produce `NOT_CHECKED`. | `HIGH` on root, `MEDIUM` when user is absent, `LOW` when a user value is unresolved, `INFO` on pass |
 | `DOCKER-004` | Working Directory | An explicit `WORKDIR` in the final-stage chain passes; missing `WORKDIR` produces `WARNING`. | `LOW` on warning |
 | `DOCKER-005` | Startup Command | An explicit `CMD` or `ENTRYPOINT` in the final-stage chain passes; missing explicit command produces `WARNING`. | `LOW` on warning |
-| `DOCKER-006` | COPY and ADD Usage | Remote `ADD` produces `WARNING`; broad `COPY . .` without `.dockerignore` produces `WARNING`; archive/other `ADD` produces `WARNING`; `COPY` or no file transfer passes. The presence of `.dockerignore` is detected but its rules are not parsed. | `MEDIUM` on remote `ADD`, `LOW` on other warnings |
-| `DOCKER-007` | Dangerous Permissions | Explicit `chmod 777`, `chmod -R 777`, `chmod a+rwx`, or `COPY --chmod=0?777` patterns produce `WARNING`. Arbitrary shell scripts are not interpreted. | `HIGH` on warning |
-| `DOCKER-008` | Health Check | An explicit `HEALTHCHECK CMD` in the final-stage chain passes the static form check. Missing, empty, disabled (`NONE`), or unrecognized declarations produce `WARNING`; without a `FROM` stage the result is `NOT_CHECKED`. Runtime effectiveness and base-image inheritance are not verified. | `MEDIUM` for `NONE`, `LOW` on other warnings or `NOT_CHECKED`, `INFO` on pass |
-| `DOCKER.SYNTAX` | Unsupported Syntax | Instruction keywords outside the supported static subset produce `NOT_CHECKED` instead of being silently treated as valid. | `LOW` |
+| `DOCKER-006` | COPY and ADD Usage | Remote `ADD` produces `WARNING`; a broad build-context source (`.` or `./`) in `COPY`, including flagged, JSON, shell-quoted, and multiple-source forms, produces `WARNING` without `.dockerignore`; archive/other `ADD` produces `WARNING`; `COPY` or no file transfer passes. `--from` stage copies are excluded. The presence of `.dockerignore` is detected but its rules are not parsed. | `MEDIUM` on remote `ADD`, `LOW` on other warnings |
+| `DOCKER-007` | Dangerous Permissions | Recognized `chmod` commands or leading `COPY`/`ADD` `--chmod=` flags with broad modes (e.g. `777`, `0777`, `4777`, `+rwx`, `a+rwx`, `ugo+rwx`) produce `WARNING`. The scan handles common command boundaries, assignments and options; nested shell scripts are not interpreted. | `HIGH` on warning |
+| `DOCKER-008` | Health Check | An explicit `HEALTHCHECK CMD` with a command in the final-stage chain passes the static form check. A bare `HEALTHCHECK CMD`, missing, empty, disabled (`NONE`), or unrecognized declarations produce `WARNING`; without a `FROM` stage the result is `NOT_CHECKED`. Runtime effectiveness and base-image inheritance are not verified. | `MEDIUM` for `NONE`, `LOW` on other warnings or `NOT_CHECKED`, `INFO` on pass |
+| `DOCKER.SYNTAX` | Unsupported Syntax | Unknown instruction keywords and detected heredocs produce `NOT_CHECKED`. A detected malformed or unterminated heredoc stops further instruction parsing. | `LOW` |
 
 The rules do not produce arbitrary readiness scores. A version tag is not claimed to be immutable, a missing `USER` is not claimed to be definite root execution, and a missing explicit startup command is not claimed to prove the image cannot start.
 
@@ -340,6 +346,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - By default, use 4 workers, 4 queue slots, a 2,000 ms module budget, and a 10,000 ms project analysis budget. These limits are configurable. Cancellation interrupts a running worker; its upload permit is retained until it actually exits. The project deadline excludes multipart ingestion, input materialization, and HTTP response serialization.
 - Add explicit `NOT_CHECKED` findings for all unimplemented analysis categories.
 - Report missing Dockerfile or Compose input as `NOT_CHECKED` instead of `PASS` or `NOT_APPLICABLE`.
+- Precheck each project Dockerfile before analysis. Blank or whitespace-only content emits `DOCKERFILE.EMPTY` (`FAIL`, `HIGH`); content over 100,000 characters emits `DOCKERFILE.LIMIT` (`NOT_CHECKED`, `LOW`); unexpected analyzer failures emit `DOCKERFILE.ERROR`. These files are marked `PARSE_ERROR` in the inventory and force the module into `incompleteModules`, while other Dockerfiles continue to be analyzed.
 - Report unsupported or non-analyzable input as `NOT_CHECKED` instead of `PASS` or `NOT_APPLICABLE`.
 - Return one standardized finding per rule result with `ruleId`, `category`, `name`, `status`, `severity`, `explanation`, `suggestedAction`, `recommendation`, `filePath`, `lineNumber`, `maskedEvidence`, `serviceIdentifier`, and `limitations`.
 - Analyze Dockerfile files as text and never execute uploaded files, Docker instructions, shell commands, or build tools.
@@ -534,9 +541,9 @@ Missing input, unsafe YAML, unresolved placeholders, relevant imports, and malfo
 | `source` | string | The input source. Currently `MULTIPART_FILES`. |
 | `projectName` | string | The submitted or default project name. |
 | `overallStatus` | string | Aggregate status using the precedence defined in Section 3. |
-| `coverageComplete` | boolean | `true` only when every declared module was implemented and no module contains an `ERROR` or `NOT_CHECKED` finding. |
+| `coverageComplete` | boolean | `true` only when every declared module was implemented and no module contains an `ERROR` or `NOT_CHECKED` finding or a file marked `PARSE_ERROR`. |
 | `implementedModules` | array | Module names with a registered analyzer in the current pipeline. |
-| `incompleteModules` | array | Module names containing at least one `ERROR` or `NOT_CHECKED` finding. |
+| `incompleteModules` | array | Module names containing at least one `ERROR` or `NOT_CHECKED` finding, or at least one file marked `PARSE_ERROR`. |
 | `notCheckedModules` | array | Module names whose aggregate status is `NOT_CHECKED`. |
 | `findings` | array | Standardized findings from analyzers and input classification. |
 | `modules` | array | Module name, aggregate status, and finding count for each declared module. |
@@ -753,7 +760,7 @@ The error handler avoids exposing internal implementation details. Expected erro
 
 ## 6. Scope and Limitations
 
-The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Health and reliability analysis does not execute healthchecks, verify runtime health, enforce resource limits, or inspect Kubernetes, external monitoring, or platform behavior. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
+The implemented API supports the health check, the website readiness check, rule-based Dockerfile static analysis, and shared multipart project analysis with Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers. Dockerfile analysis does not build an image, run a container, execute instructions, or check registry state. Heredoc bodies are skipped and reported as unresolved syntax rather than analyzed, and arbitrary shell command text is not interpreted. Compose analysis parses each file independently and does not merge overrides or resolve runtime inputs. Ignore analysis uses the supplied policies and build hints; it does not read the Git index or global excludes, resolve dynamic or remote build contexts, or inspect live build contents. Spring Boot analysis does not load imports or infer runtime profiles, defaults, or deployment access. Dependency analysis does not resolve parent POMs, external BOMs, registries, artifacts, installed dependency graphs, lockfile versions above 3, workspaces, overrides, or bundled dependencies. Health and reliability analysis does not execute healthchecks, verify runtime health, enforce resource limits, or inspect Kubernetes, external monitoring, or platform behavior. Secret detection does not validate credentials, resolve references, parse every structured format, or prove production readiness. The API does not provide penetration testing, continuous monitoring, Kubernetes analysis, automatic remediation, or a guarantee of complete security.
 
 The Project Analysis tab validates selected files and their editable relative paths, then builds browser `FormData` with one `files` part per file. The frontend relies on the browser to set the multipart boundary and checks path length and duplicates using the transmitted filename (`"` is represented as `%22`). The result view presents the aggregate status alongside explicit coverage, module summaries, file inventory, findings, remediation, and limitations. It renders the six statuses distinctly and does not display source content, raw credential values, or arbitrary upload error bodies. Website and standalone Dockerfile requests continue to use JSON.
 
@@ -778,7 +785,8 @@ The Project Analysis tab validates selected files and their editable relative pa
 - HTTPS detection
 - Security-header inspection
 - Static Dockerfile parsing with comments, continuations, CRLF input, case-insensitive instructions, and final-stage-chain inheritance
-- Eight Dockerfile rules: `FROM`, base image tag, final-stage user, working directory, startup command, `COPY`/`ADD`, dangerous permissions, and unsupported syntax
+- Eight Dockerfile rules plus optional unsupported-syntax reporting, with variable-aware `FROM`/`USER`, heredoc body skipping, COPY/ADD operand parsing, zero-padded root detection, bare `HEALTHCHECK CMD` warnings, and segment-aware broad-permission detection
+- Explicit project Dockerfile input findings: `DOCKERFILE.EMPTY` as `FAIL`, `DOCKERFILE.LIMIT` as `NOT_CHECKED`, and `DOCKERFILE.ERROR` for unexpected failures, each marking the file `PARSE_ERROR` and the module incomplete
 - Restricted SnakeYAML parsing with safe tags, duplicate-key rejection, alias limits, nesting-depth limits, and document-size limits
 - Ten production-readiness Compose rules: structure, image version policy, privileged containers, container user, Docker socket access, host network isolation, published ports, healthcheck configuration, restart policy, and risky volume mounts, with supporting parser, image/build, and narrow environment-secret findings
 - Eight static secret-detection rules: password/secret assignments, AWS credentials, API keys/tokens, GitHub tokens, PEM private keys, URL credentials, environment fallbacks, and Dockerfile literal assignments

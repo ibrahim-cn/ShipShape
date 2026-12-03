@@ -1,0 +1,1 @@
+{"content":"FROM $BASE_IMAGE\nUSER $APP_USER\nWORKDIR /app\nHEALTHCHECK CMD\nCOPY --chown=node . .\nRUN <<EOF\nFROM evil:latest\nUSER root\nEOF\nCMD [\"node\", \"server.js\"]\n"}

@@ -12,10 +12,14 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Component("DOCKERFILE")
 public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
     private static final String CATEGORY = "DOCKERFILE";
+    private static final Set<String> INPUT_ERROR_RULES = Set.of(
+            "DOCKERFILE.EMPTY", "DOCKERFILE.LIMIT", "DOCKERFILE.ERROR"
+    );
     private static final List<String> LIMITATION = List.of(
             "Dockerfile files are analyzed as text and are never executed."
     );
@@ -53,10 +57,19 @@ public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
 
         List<Finding> findings = new ArrayList<>();
         for (ProjectFile file : dockerfiles) {
+            String content = file.content();
+            if (content == null || content.isBlank()) {
+                findings.add(emptyFinding(file.path()));
+                continue;
+            }
+            if (content.length() > DockerfileAnalysisService.MAX_CONTENT_LENGTH) {
+                findings.add(limitFinding(file.path()));
+                continue;
+            }
             try {
                 findings.addAll(dockerfileAnalysisService.analyze(
                         file.path(),
-                        file.content(),
+                        content,
                         hasDockerignoreUpload(context, file)
                 ).getFindings());
             } catch (RuntimeException ex) {
@@ -100,8 +113,42 @@ public class DockerfileProjectAnalyzer implements ProjectAnalyzer {
             return false;
         }
         return findings.stream().anyMatch(finding ->
-                "DOCKERFILE.ERROR".equals(finding.getRuleId())
+                INPUT_ERROR_RULES.contains(finding.getRuleId())
                         && filePath.equals(finding.getFilePath()));
+    }
+
+    private Finding emptyFinding(String filePath) {
+        return new Finding(
+                "DOCKERFILE.EMPTY",
+                CATEGORY,
+                "Dockerfile Analysis",
+                FindingStatus.FAIL,
+                FindingSeverity.HIGH,
+                "The Dockerfile is empty or contains only whitespace, so no instructions could be analyzed.",
+                "Provide a Dockerfile with at least a FROM instruction.",
+                "Provide a Dockerfile with at least a FROM instruction.",
+                filePath,
+                null,
+                null,
+                LIMITATION
+        );
+    }
+
+    private Finding limitFinding(String filePath) {
+        return new Finding(
+                "DOCKERFILE.LIMIT",
+                CATEGORY,
+                "Dockerfile Analysis",
+                FindingStatus.NOT_CHECKED,
+                FindingSeverity.LOW,
+                "The Dockerfile exceeds the supported analysis length and was not analyzed.",
+                "Reduce the Dockerfile to within the supported limit.",
+                "Reduce the Dockerfile to within the supported limit.",
+                filePath,
+                null,
+                null,
+                LIMITATION
+        );
     }
 
     private Finding errorFinding(String filePath) {

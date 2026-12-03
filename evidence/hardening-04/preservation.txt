@@ -1,0 +1,35 @@
+Baseline snapshot: /tmp/hardening04-baseline-worktrees.txt
+Current worktree count: 12
+
+Pre-integration snapshot. Default status below counts directories as entries.
+Expanded `git status --porcelain=v1 -uall`: 92 files (4 modified, 88 untracked).
+The default `?? report/` entry represents two untracked PDFs (week 2 and week 3).
+Exact path/status set matches the Hardening 03 pre-task manifest; all 92 file
+modes and SHA-256 hashes match the original Task 5 working-hashes.json checkpoint.
+
+Preserved worktrees:
+OK	/Users/ibrahim/Desktop/proje	59bb5e7444fc0acff1840dbc5f32f5a1404276d3	91	34c1377ba08b66d44b6bd1cbc853395460e0b638939d68862fd51cdb340c205b
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/analyzer-isolation	0d9602e7ce543ee50738baaaa15117f7bf0fd32c	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/shipshape-main-consolidation	0d9602e7ce543ee50738baaaa15117f7bf0fd32c	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/ssrf-dns-rebinding	66d0d77840965d6732b98c32bb6c31ab79bb22ba	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/task06.s0hXdC/worktree	42d66254900e62f01c5db7af589dccedca44a7cc	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/task07.FFq99j/worktree	ca280fd92e637c0076f03cf02bda67de7f826209	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/task08.HlXjvo/worktree	69a799b4f51b5220479660205a2c70f7f34f2227	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/task09-health-reliability-analysis	67020ef60064aa12cdb002d3b68c447fc9d37b73	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/timeout-resource-limits	c8962849c5ccf5a20bb53b99ebb8169aaae97efa	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/week-07-integration	16a3069a348d74349304d41c0d4f4d36efec8280	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+OK	/private/var/folders/7n/grnmb_x138l8b8ty80t9vmt40000gn/T/opencode/week-08-professional-portfolio	4ec45c64ee150b7c37f9bd610e301d3af60d29ba	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+Pending files in /Users/ibrahim/Desktop/proje:
+entries=91
+
+modified=4
+
+untracked=87
+
+status_hash=34c1377ba08b66d44b6bd1cbc853395460e0b638939d68862fd51cdb340c205b
+
+fingerprint=a962197ef014f3a530a7a0df35baf0be0149867a7d863bb29dd02b4c70f526b8
+
+Main worktree HEAD=0d9602e7ce543ee50738baaaa15117f7bf0fd32c
+Main worktree status entries=0
