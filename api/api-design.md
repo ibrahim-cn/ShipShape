@@ -73,8 +73,9 @@ The implemented endpoints do not use a version prefix. Existing check endpoints 
 - Resolve each destination once per hop. Reject the entire answer if any address is non-public, including mixed public and private results.
 - Follow redirects manually and revalidate each redirect target.
 - Allow up to five redirects and reject redirect loops.
-- Cap the connect, TLS handshake, and response I/O timeouts using the budget remaining at the start of the connection.
+- Use a single monotonic 10-second deadline for DNS, TCP, TLS, response headers, and redirects. Cap the connect, TLS handshake, and response I/O timeouts by the remaining budget. Cancel the active socket on deadline and reject late DNS results or responses.
 - Send an HTTP `GET` on a direct socket pinned to a validated address. Preserve the URL hostname for HTTP, HTTPS certificate and hostname verification, and SNI.
+- Read status and required headers with the 8,192-character line and 100-header parser constraints, then close without draining the body.
 - Check whether the website is reachable and record the HTTP status code.
 - Measure response time.
 - Check HTTPS usage.
@@ -92,7 +93,7 @@ A website is reported as reachable when the final HTTP status code is in the `20
 | `url` | string | The URL submitted in the request. |
 | `reachable` | boolean | Whether the final HTTP status code is in the `200–399` range. |
 | `httpStatusCode` | integer or null | The HTTP status code returned by the target server. |
-| `responseTimeMs` | integer or null | The measured response time in milliseconds. |
+| `responseTimeMs` | integer or null | Elapsed milliseconds through the final response headers, including DNS and redirects. |
 | `httpsEnabled` | boolean | Whether the submitted URL uses HTTPS. |
 | `securityHeaders` | array | Results for the selected security headers. |
 | `overallStatus` | string | The combined result: `PASS`, `WARNING`, or `FAIL`. |
@@ -189,6 +190,7 @@ The following example is illustrative. Actual values depend on the submitted URL
 
 - `200 OK`: The check completed and a website-check response was returned. This includes target responses with `4xx` or `5xx` status codes; in those cases, `reachable` is `false` and `httpStatusCode` contains the target status.
 - `400 Bad Request`: The URL is missing, malformed, has an invalid host, uses an unsupported scheme, contains credentials, is blocked, times out, or cannot be requested successfully.
+- `503 Service Unavailable`: The fixed website worker pool is saturated or unavailable. The response retains the `{"error":"..."}` shape. A timed-out native lookup still occupies its worker until it exits.
 
 ### 2.3 Dockerfile Analysis (Implemented)
 
@@ -646,6 +648,7 @@ HTTP 200 means the request was processed. `overallStatus` and `coverageComplete`
 
 - `200 OK`: The uploaded project was accepted and analyzed.
 - `400 Bad Request`: No files were supplied, a limit was exceeded, a path was unsafe, a file was unreadable, or the request was malformed.
+- `503 Service Unavailable`: Multipart admission is full. The JSON error is returned before multipart parsing; each admitted request holds its slot through MVC processing and cleanup.
 
 **Security Requirement:** The application reads uploaded bytes only for the request and does not persist uploaded files. The servlet container may spool multipart parts to temporary storage before application code reads them, so the API does not claim that upload handling is exclusively memory-based. The backend does not write project files to its own storage, execute them, build images, invoke Git, Docker Compose or other container runtimes, or send them to external services. Compose and Spring YAML are parsed as data with restricted tags and parser limits. Dependency XML disables DOCTYPE declarations, external entities, and external DTD/schema access; dependency JSON uses bounded stream constraints. The environment, ignore, Spring Boot, and dependency analyzers do not read host environment variables or follow uploaded paths onto the host filesystem. The Spring Boot analyzer does not invoke Spring's runtime loaders; the dependency analyzer does not invoke Maven, npm, Git, registries, or package managers. Health and reliability analysis parses supplied settings only and never executes healthcheck commands, probes runtime endpoints, or enforces container limits. Secret detection is static and bounded, never authenticates with detected values, and never returns raw or partially exposed credentials.
 

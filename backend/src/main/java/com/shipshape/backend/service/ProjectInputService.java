@@ -39,16 +39,21 @@ public class ProjectInputService {
         String safeProjectName = normalizeProjectName(projectName);
         Set<String> paths = new HashSet<>();
         List<ProjectFile> projectFiles = new ArrayList<>();
-        long totalBytes = 0;
+        long declaredTotalBytes = 0;
+        long actualTotalBytes = 0;
 
         for (MultipartFile file : files) {
             if (file == null) {
                 throw new BadRequestException("Uploaded files must not be null");
             }
 
-            totalBytes += Math.max(0L, file.getSize());
-            if (totalBytes > MAX_TOTAL_BYTES) {
+            long declaredSize = Math.max(0L, file.getSize());
+            if (declaredSize > MAX_TOTAL_BYTES - declaredTotalBytes) {
                 throw new BadRequestException("Uploaded files are too large in total");
+            }
+            declaredTotalBytes += declaredSize;
+            if (declaredSize > MAX_FILE_BYTES) {
+                throw new BadRequestException("Uploaded file is too large");
             }
 
             String path = normalizePath(file.getOriginalFilename());
@@ -59,6 +64,10 @@ public class ProjectInputService {
             byte[] bytes = readBytes(file);
             if (bytes.length > MAX_FILE_BYTES) {
                 throw new BadRequestException("Uploaded file is too large");
+            }
+            actualTotalBytes += bytes.length;
+            if (actualTotalBytes > MAX_TOTAL_BYTES) {
+                throw new BadRequestException("Uploaded files are too large in total");
             }
 
             DecodedContent decoded = decodeText(bytes);

@@ -1,6 +1,7 @@
 package com.shipshape.backend.service;
 
 import com.shipshape.backend.exception.BadRequestException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -8,6 +9,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class WebsiteCheckServiceTest {
 
     private final WebsiteCheckService service = new WebsiteCheckService();
+
+    @AfterEach
+    void stopWorkers() {
+        service.close();
+    }
 
     @Test
     void rejectMalformedUrl() {

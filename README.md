@@ -72,6 +72,8 @@ curl -fsS http://localhost:8080/api/health
 
 The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If you change the backend port, update the proxy target. Upload settings are in [`application.properties`](backend/src/main/resources/application.properties): the browser and API enforce **200 files**, **512,000 bytes per file**, and **5,000,000 bytes total**. The servlet accepts 201 parts, including the optional project name, and can spool nonempty parts to temporary disk storage immediately at `file-size-threshold=0B`. The application does not persist uploads. Press `Ctrl+C` in both server terminals when finished.
 
+Each website check has one **10-second** deadline through the final response headers, including DNS and redirects. The checker keeps GET semantics and closes the connection without draining the body. `shipshape.limits.website-concurrency` defaults to **4** active checks and `shipshape.limits.multipart-concurrency` to **2** active uploads, with independent admission and JSON HTTP `503` on saturation. These are conservative starting points for a low-resource deployment: they bound concurrent DNS/socket work and limit simultaneous temporary files and CPU-heavy project analyses. Tune them against the instance's CPU, memory and temporary storage.
+
 ## Usage examples
 
 ### Website Check
@@ -134,7 +136,7 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 ## Known limitations
 
 - Static analysis does not build images or execute uploaded files, health commands, or deployments. It cannot resolve runtime configuration or guarantee production readiness. Dependency checks use supported manifests and lockfiles; they do not perform vulnerability analysis.
-- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Production egress enforcement and controlled live timeout behavior have not been verified; the five-URL observation does not establish load performance.
+- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. A native resolver may keep its bounded worker slot until it returns even after the caller has timed out. Production egress controls and load behavior are unverified. The upload limits bound input and concurrency; analyzers do not have individual deadlines.
 - ZIP and GitHub repository intake, CI/CD analysis, vulnerability analysis, and AWS deployment are not implemented. `CI_CD` and `VULNERABILITIES` are reported as `NOT_CHECKED`.
 
 ## Future improvements

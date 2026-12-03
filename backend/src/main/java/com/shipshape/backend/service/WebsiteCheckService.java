@@ -4,7 +4,12 @@ import com.shipshape.backend.dto.Finding;
 import com.shipshape.backend.dto.HeaderCheckResult;
 import com.shipshape.backend.dto.WebsiteCheckResponse;
 import com.shipshape.backend.exception.BadRequestException;
+import com.shipshape.backend.exception.RequestCapacityException;
+import com.shipshape.backend.service.WebsiteCheckDeadline.Cancellation;
 import com.shipshape.backend.util.UrlValidator;
+import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -19,13 +24,23 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
-public class WebsiteCheckService {
+public class WebsiteCheckService implements AutoCloseable {
 
     private static final int MAX_REDIRECTS = 5;
+    private static final int DEFAULT_CONCURRENCY = 4;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(8);
     private static final Pattern HSTS_MAX_AGE = Pattern.compile("(?:^|;)\\s*max-age\\s*=\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
 
@@ -33,13 +48,20 @@ public class WebsiteCheckService {
     private final DnsResolver dnsResolver;
     private final Duration requestTimeout;
     private final Duration totalDeadline;
+    private final ThreadPoolExecutor workers;
+    private final Set<CheckTask> active = ConcurrentHashMap.newKeySet();
 
     interface DnsResolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
     public WebsiteCheckService() {
-        this(new PinnedWebsiteHttpTransport(), InetAddress::getAllByName);
+        this(DEFAULT_CONCURRENCY);
+    }
+
+    @Autowired
+    public WebsiteCheckService(@Value("${shipshape.limits.website-concurrency:" + DEFAULT_CONCURRENCY + "}") int concurrency) {
+        this(new PinnedWebsiteHttpTransport(), InetAddress::getAllByName, REQUEST_TIMEOUT, Duration.ofSeconds(10), concurrency);
     }
 
     WebsiteCheckService(WebsiteHttpTransport transport, DnsResolver dnsResolver) {
@@ -47,14 +69,100 @@ public class WebsiteCheckService {
     }
 
     WebsiteCheckService(WebsiteHttpTransport transport, DnsResolver dnsResolver, Duration requestTimeout, Duration totalDeadline) {
+        this(transport, dnsResolver, requestTimeout, totalDeadline, DEFAULT_CONCURRENCY);
+    }
+
+    WebsiteCheckService(WebsiteHttpTransport transport, DnsResolver dnsResolver, Duration requestTimeout,
+                        Duration totalDeadline, int concurrency) {
         this.transport = transport;
         this.dnsResolver = dnsResolver;
         this.requestTimeout = requestTimeout;
         this.totalDeadline = totalDeadline;
+        workers = new ThreadPoolExecutor(concurrency, concurrency, 0, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
+            Thread thread = new Thread(runnable, "shipshape-website-check");
+            // A native resolver that ignores interruption must not hold up JVM shutdown.
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     public WebsiteCheckResponse check(String url) {
-        long startTime = System.currentTimeMillis();
+        if (Thread.currentThread().isInterrupted()) {
+            throw new BadRequestException("Request failed");
+        }
+        var deadline = new WebsiteCheckDeadline(totalDeadline);
+        var task = new CheckTask(deadline, new FutureTask<>(() -> checkWithinDeadline(url, deadline)));
+        submit(task);
+        try {
+            WebsiteCheckResponse response = task.future().get(deadline.remainingNanos(), TimeUnit.NANOSECONDS);
+            deadline.remainingNanos();
+            return response;
+        } catch (TimeoutException ex) {
+            throw deadline.recordCancellation(Cancellation.DEADLINE).failure();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw deadline.recordCancellation(Cancellation.INTERRUPTED).failure();
+        } catch (CancellationException ex) {
+            // The reason is published before the future can be cancelled.
+            throw deadline.cancellation().failure();
+        } catch (ExecutionException ex) {
+            deadline.remainingNanos();
+            if (ex.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw new BadRequestException("Request failed");
+        } finally {
+            if (deadline.cancellation() != null) {
+                task.abort();
+            }
+        }
+    }
+
+    private synchronized void submit(CheckTask task) {
+        if (workers.isShutdown()) {
+            throw Cancellation.SHUTDOWN.failure();
+        }
+        active.add(task);
+        try {
+            workers.execute(() -> {
+                try {
+                    task.future().run();
+                } finally {
+                    // A cancelled future may still be running in DNS. Only the worker releases its slot.
+                    active.remove(task);
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            active.remove(task);
+            throw new RequestCapacityException("Website check capacity exceeded");
+        }
+    }
+
+    @PreDestroy
+    @Override
+    public void close() {
+        List<CheckTask> closing;
+        synchronized (this) {
+            if (workers.isShutdown()) {
+                return;
+            }
+            workers.shutdown();
+            closing = List.copyOf(active);
+            // Publish the reason before any socket abort or worker interruption can complete a future.
+            closing.forEach(task -> task.deadline().recordCancellation(Cancellation.SHUTDOWN));
+        }
+        closing.forEach(CheckTask::abort);
+        workers.shutdownNow();
+    }
+
+    private record CheckTask(WebsiteCheckDeadline deadline, FutureTask<WebsiteCheckResponse> future) {
+        void abort() {
+            deadline.closeSocket();
+            future.cancel(true);
+        }
+    }
+
+    private WebsiteCheckResponse checkWithinDeadline(String url, WebsiteCheckDeadline deadline) {
         WebsiteCheckResponse response = new WebsiteCheckResponse();
         response.setUrl(url);
 
@@ -75,9 +183,10 @@ public class WebsiteCheckService {
                     throw new BadRequestException("Redirect loop detected");
                 }
                 // DNS can consume part of the budget; check it again before opening the connection.
-                remainingTimeout(startTime);
+                deadline.remainingNanos();
                 InetAddress destination = resolveDestination(currentUri);
-                WebsiteHttpTransport.Response httpResponse = transport.get(currentUri, destination, remainingTimeout(startTime));
+                WebsiteHttpTransport.Response httpResponse = transport.get(currentUri, destination, deadline.cappedBy(requestTimeout), deadline);
+                deadline.remainingNanos();
 
                 httpStatusCode = httpResponse.statusCode();
                 lastHeaders = httpResponse.headers();
@@ -102,7 +211,7 @@ public class WebsiteCheckService {
         response.setHttpStatusCode(httpStatusCode);
         response.setFinalUrlScheme(currentUri.getScheme());
         response.setHttpsEnabled("https".equalsIgnoreCase(currentUri.getScheme()));
-        response.setResponseTimeMs(System.currentTimeMillis() - startTime);
+        response.setResponseTimeMs(TimeUnit.NANOSECONDS.toMillis(deadline.elapsedNanos()));
 
         // Check security headers
         List<HeaderCheckResult> headerResults = new ArrayList<>();
@@ -223,14 +332,6 @@ public class WebsiteCheckService {
                     ? "has an empty or malformed policy" : null;
         }
         return null;
-    }
-
-    private Duration remainingTimeout(long startTime) {
-        long remaining = totalDeadline.toMillis() - (System.currentTimeMillis() - startTime);
-        if (remaining <= 0) {
-            throw new BadRequestException("Request exceeded total deadline");
-        }
-        return Duration.ofMillis(Math.min(requestTimeout.toMillis(), remaining));
     }
 
     private InetAddress resolveDestination(URI uri) {

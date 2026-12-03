@@ -55,15 +55,16 @@ class WebsiteCheckControllerTest {
 
     @Test
     void forbiddenMetadataUrlReturnsSanitizedJsonError() throws Exception {
-        WebsiteCheckService secured = new WebsiteCheckService();
-        when(websiteCheckService.check(anyString())).thenAnswer(call -> secured.check(call.getArgument(0)));
+        try (WebsiteCheckService secured = new WebsiteCheckService()) {
+            when(websiteCheckService.check(anyString())).thenAnswer(call -> secured.check(call.getArgument(0)));
 
-        WebsiteCheckRequest request = new WebsiteCheckRequest("http://metadata.google.internal./private");
-        mockMvc.perform(post("/api/checks/website")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Host not allowed"))
-                .andExpect(jsonPath("$.url").doesNotExist());
+            WebsiteCheckRequest request = new WebsiteCheckRequest("http://metadata.google.internal./private");
+            mockMvc.perform(post("/api/checks/website")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("Host not allowed"))
+                    .andExpect(jsonPath("$.url").doesNotExist());
+        }
     }
 }

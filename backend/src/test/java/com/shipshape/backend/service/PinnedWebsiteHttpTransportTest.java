@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.security.KeyStore;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,6 +38,8 @@ class PinnedWebsiteHttpTransportTest {
     private static HttpsServer server;
     private static InetAddress fixtureAddress;
     private static PinnedWebsiteHttpTransport locallyTrustedTransport;
+    private static final AtomicReference<String> observedSni = new AtomicReference<>();
+    private static final AtomicReference<String> observedHost = new AtomicReference<>();
 
     @BeforeAll
     static void startHttpsFixture() throws Exception {
@@ -85,8 +88,10 @@ class PinnedWebsiteHttpTransportTest {
                 String sni = session.getRequestedServerNames().stream()
                         .filter(SNIHostName.class::isInstance).map(SNIHostName.class::cast)
                         .map(SNIHostName::getAsciiName).findFirst().orElse("");
-                exchange.getResponseHeaders().set("X-Fixture-SNI", sni);
-                exchange.getResponseHeaders().set("X-Fixture-Host", exchange.getRequestHeaders().getFirst("Host"));
+                if ("/identity".equals(exchange.getRequestURI().getPath())) {
+                    observedSni.set(sni);
+                    observedHost.set(exchange.getRequestHeaders().getFirst("Host"));
+                }
                 if ("/redirect".equals(exchange.getRequestURI().getPath())) {
                     exchange.getResponseHeaders().set("Location", "/next");
                     exchange.sendResponseHeaders(302, -1);
@@ -107,28 +112,31 @@ class PinnedWebsiteHttpTransportTest {
 
     @Test
     void connectsToThePinnedAddressButRetainsSniAndHttpHostname() throws Exception {
-        var response = locallyTrustedTransport.get(uri(HOSTNAME, "/"), fixtureAddress, TIMEOUT);
+        var response = locallyTrustedTransport.get(uri(HOSTNAME, "/identity"), fixtureAddress, TIMEOUT,
+                new WebsiteCheckDeadline(TIMEOUT));
         assertEquals(200, response.statusCode());
-        assertEquals(HOSTNAME, response.headers().firstValue("X-Fixture-SNI").orElseThrow());
-        assertEquals(HOSTNAME + ":" + server.getAddress().getPort(),
-                response.headers().firstValue("X-Fixture-Host").orElseThrow());
+        assertEquals(HOSTNAME, observedSni.get());
+        assertEquals(HOSTNAME + ":" + server.getAddress().getPort(), observedHost.get());
     }
 
     @Test
     void rejectsTrustedCertificateForTheWrongHostname() {
         assertThrows(SSLException.class,
-                () -> locallyTrustedTransport.get(uri("wrong.invalid", "/"), fixtureAddress, TIMEOUT));
+                () -> locallyTrustedTransport.get(uri("wrong.invalid", "/"), fixtureAddress, TIMEOUT,
+                        new WebsiteCheckDeadline(TIMEOUT)));
     }
 
     @Test
     void rejectsUntrustedCertificateEvenWhenHostnameMatches() {
         assertThrows(SSLException.class,
-                () -> new PinnedWebsiteHttpTransport().get(uri(HOSTNAME, "/"), fixtureAddress, TIMEOUT));
+                () -> new PinnedWebsiteHttpTransport().get(uri(HOSTNAME, "/"), fixtureAddress, TIMEOUT,
+                        new WebsiteCheckDeadline(TIMEOUT)));
     }
 
     @Test
     void transportReturnsRedirectWithoutFollowingIt() throws Exception {
-        var response = locallyTrustedTransport.get(uri(HOSTNAME, "/redirect"), fixtureAddress, TIMEOUT);
+        var response = locallyTrustedTransport.get(uri(HOSTNAME, "/redirect"), fixtureAddress, TIMEOUT,
+                new WebsiteCheckDeadline(TIMEOUT));
         assertEquals(302, response.statusCode());
         assertEquals("/next", response.headers().firstValue("Location").orElseThrow());
     }

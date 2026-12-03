@@ -3,6 +3,7 @@ package com.shipshape.backend.service;
 import com.shipshape.backend.dto.WebsiteCheckResponse;
 import com.shipshape.backend.exception.BadRequestException;
 import com.shipshape.backend.service.WebsiteHttpTransport.Response;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,8 +42,16 @@ class WebsiteCheckServiceMoreTest {
     @Mock
     private WebsiteCheckService.DnsResolver dnsResolver;
 
+    private WebsiteCheckService instance;
+
     private WebsiteCheckService service() {
-        return new WebsiteCheckService(transport, dnsResolver);
+        instance = new WebsiteCheckService(transport, dnsResolver);
+        return instance;
+    }
+
+    @AfterEach
+    void stopWorkers() {
+        if (instance != null) instance.close();
     }
 
     @Test
@@ -58,7 +67,7 @@ class WebsiteCheckServiceMoreTest {
     void connectionTimeout() throws Exception {
         WebsiteCheckService svc = service();
         publicDns();
-        when(transport.get(any(), any(), any())).thenThrow(new SocketTimeoutException("private timeout details"));
+        when(transport.get(any(), any(), any(), any())).thenThrow(new SocketTimeoutException("private timeout details"));
         assertEquals("Request timed out", assertThrows(BadRequestException.class,
                 () -> svc.check("https://example.com")).getMessage());
     }
@@ -68,10 +77,10 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         when(dnsResolver.resolve("127.0.0.1")).thenReturn(new InetAddress[]{InetAddress.getByName("127.0.0.1")});
-        when(transport.get(any(), any(), any())).thenReturn(response(302, headers("Location", "http://127.0.0.1/")));
+        when(transport.get(any(), any(), any(), any())).thenReturn(response(302, headers("Location", "http://127.0.0.1/")));
         assertEquals("Host not allowed", assertThrows(BadRequestException.class,
                 () -> svc.check("https://example.com")).getMessage());
-        verify(transport).get(eq(URI.create("https://example.com")), eq(publicAddress()), any());
+        verify(transport).get(eq(URI.create("https://example.com")), eq(publicAddress()), any(), any());
         verifyNoMoreInteractions(transport);
     }
 
@@ -79,7 +88,7 @@ class WebsiteCheckServiceMoreTest {
     void httpErrorResponseReachable() throws Exception {
         WebsiteCheckService svc = service();
         publicDns();
-        when(transport.get(any(), any(), any())).thenReturn(response(404, emptyHeaders()));
+        when(transport.get(any(), any(), any(), any())).thenReturn(response(404, emptyHeaders()));
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertNotNull(resp);
         assertEquals(404, resp.getHttpStatusCode());
@@ -92,7 +101,7 @@ class WebsiteCheckServiceMoreTest {
     void headersMissingAndPresentClassification() throws Exception {
         WebsiteCheckService svc = service();
         publicDns();
-        when(transport.get(any(), any(), any())).thenReturn(response(200, emptyHeaders()));
+        when(transport.get(any(), any(), any(), any())).thenReturn(response(200, emptyHeaders()));
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertNotNull(resp.getSecurityHeaders());
         assertEquals(3, resp.getSecurityHeaders().size());
@@ -125,7 +134,7 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         Response error = response(404, headers("Content-Security-Policy", "default-src 'self'"));
-        when(transport.get(any(), any(), any())).thenReturn(error);
+        when(transport.get(any(), any(), any(), any())).thenReturn(error);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertTrue(resp.isReachable());
         assertEquals(404, resp.getHttpStatusCode());
@@ -138,7 +147,7 @@ class WebsiteCheckServiceMoreTest {
         publicDns();
         Response redirect = response(302, headers("Location", "https://example.com/final"));
         Response ok = response(200, headers("Strict-Transport-Security", "max-age=31536000"));
-        when(transport.get(any(), any(), any())).thenReturn(redirect, ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(redirect, ok);
         WebsiteCheckResponse resp = svc.check("http://example.com");
         assertTrue(resp.isHttpsEnabled());
         assertEquals("http", resp.getSubmittedUrlScheme());
@@ -151,7 +160,7 @@ class WebsiteCheckServiceMoreTest {
         publicDns();
         Response redirect = response(302, headers("Location", "http://example.com/final"));
         Response ok = response(200, headers("Content-Security-Policy", "default-src 'self'"));
-        when(transport.get(any(), any(), any())).thenReturn(redirect, ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(redirect, ok);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertFalse(resp.isHttpsEnabled());
         assertEquals("https", resp.getSubmittedUrlScheme());
@@ -163,7 +172,7 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         Response ok = response(200, headers("Strict-Transport-Security", "max-age=0"));
-        when(transport.get(any(), any(), any())).thenReturn(ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(ok);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertTrue(resp.getFindings().stream().anyMatch(f -> "Strict-Transport-Security".equals(f.getName()) && "WARNING".equals(f.getStatus())));
     }
@@ -173,7 +182,7 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         Response ok = response(200, headers("X-Content-Type-Options", "invalid"));
-        when(transport.get(any(), any(), any())).thenReturn(ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(ok);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertTrue(resp.getFindings().stream().anyMatch(f -> "X-Content-Type-Options".equals(f.getName()) && "WARNING".equals(f.getStatus())));
     }
@@ -183,7 +192,7 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         Response ok = response(200, headers("Content-Security-Policy", "   "));
-        when(transport.get(any(), any(), any())).thenReturn(ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(ok);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertTrue(resp.getFindings().stream().anyMatch(f -> "Content-Security-Policy".equals(f.getName()) && "WARNING".equals(f.getStatus())));
     }
@@ -193,7 +202,7 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         AtomicInteger calls = new AtomicInteger();
-        when(transport.get(any(), any(), any())).thenAnswer(invocation -> {
+        when(transport.get(any(), any(), any(), any())).thenAnswer(invocation -> {
             Thread.sleep(60);
             if (calls.getAndIncrement() == 0) {
                 return response(302, headers("Location", "https://example.com/final"));
@@ -210,16 +219,16 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckService svc = service();
         publicDns();
         Response ok = response(200, headers("Strict-Transport-Security", "max-age=31536000"));
-        when(transport.get(any(), any(), any())).thenReturn(ok);
+        when(transport.get(any(), any(), any(), any())).thenReturn(ok);
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertTrue(resp.getFindings().stream().anyMatch(f -> "Response Time".equals(f.getName()) && "PASS".equals(f.getStatus())));
     }
 
     @Test
     void totalDeadlineIsEnforcedAcrossRedirects() throws Exception {
-        WebsiteCheckService svc = new WebsiteCheckService(transport, dnsResolver, Duration.ofSeconds(8), Duration.ofMillis(30));
+        WebsiteCheckService svc = instance = new WebsiteCheckService(transport, dnsResolver, Duration.ofSeconds(8), Duration.ofMillis(30));
         publicDns();
-        when(transport.get(any(), any(), any())).thenAnswer(invocation -> {
+        when(transport.get(any(), any(), any(), any())).thenAnswer(invocation -> {
             Thread.sleep(60);
             return response(302, headers("Location", "https://example.com/next"));
         });
@@ -234,11 +243,11 @@ class WebsiteCheckServiceMoreTest {
                 new InetAddress[]{approved, InetAddress.getByName("2606:4700:4700::1111")},
                 new InetAddress[]{InetAddress.getByName("127.0.0.1")});
         URI uri = URI.create("https://example.com");
-        when(transport.get(eq(uri), eq(approved), any())).thenReturn(response(200, emptyHeaders()));
+        when(transport.get(eq(uri), eq(approved), any(), any())).thenReturn(response(200, emptyHeaders()));
 
         assertEquals(200, service().check(uri.toString()).getHttpStatusCode());
         verify(dnsResolver, times(1)).resolve("example.com");
-        verify(transport).get(eq(uri), eq(approved), any());
+        verify(transport).get(eq(uri), eq(approved), any(), any());
     }
 
     @ParameterizedTest
@@ -260,12 +269,12 @@ class WebsiteCheckServiceMoreTest {
         when(dnsResolver.resolve("example.com")).thenReturn(new InetAddress[]{approved},
                 new InetAddress[]{InetAddress.getByName("127.0.0.1")});
         URI uri = URI.create("https://example.com");
-        when(transport.get(eq(uri), eq(approved), any())).thenReturn(response(302, headers("Location", "/next")));
+        when(transport.get(eq(uri), eq(approved), any(), any())).thenReturn(response(302, headers("Location", "/next")));
 
         assertEquals("Host not allowed", assertThrows(BadRequestException.class,
                 () -> service().check(uri.toString())).getMessage());
         verify(dnsResolver, times(2)).resolve("example.com");
-        verify(transport).get(eq(uri), eq(approved), any());
+        verify(transport).get(eq(uri), eq(approved), any(), any());
         verifyNoMoreInteractions(transport);
     }
 
@@ -273,12 +282,12 @@ class WebsiteCheckServiceMoreTest {
     void rejectsRedirectToHostnameWithPrivateDnsAnswer() throws Exception {
         publicDns();
         when(dnsResolver.resolve("target.invalid")).thenReturn(new InetAddress[]{InetAddress.getByName("10.0.0.1")});
-        when(transport.get(any(), any(), any()))
+        when(transport.get(any(), any(), any(), any()))
                 .thenReturn(response(302, headers("Location", "https://target.invalid/next")));
 
         assertEquals("Host not allowed", assertThrows(BadRequestException.class,
                 () -> service().check("https://example.com")).getMessage());
-        verify(transport).get(eq(URI.create("https://example.com")), eq(publicAddress()), any());
+        verify(transport).get(eq(URI.create("https://example.com")), eq(publicAddress()), any(), any());
         verifyNoMoreInteractions(transport);
     }
 
@@ -288,13 +297,13 @@ class WebsiteCheckServiceMoreTest {
         InetAddress ipv6 = InetAddress.getByName("2606:4700:4700::1111");
         when(dnsResolver.resolve("target.invalid")).thenReturn(new InetAddress[]{ipv6});
         URI next = URI.create("https://target.invalid/result");
-        when(transport.get(eq(URI.create("https://example.com")), eq(publicAddress()), any()))
+        when(transport.get(eq(URI.create("https://example.com")), eq(publicAddress()), any(), any()))
                 .thenReturn(response(302, headers("Location", next.toString())));
-        when(transport.get(eq(next), eq(ipv6), any())).thenReturn(response(200, emptyHeaders()));
+        when(transport.get(eq(next), eq(ipv6), any(), any())).thenReturn(response(200, emptyHeaders()));
 
         assertEquals(200, service().check("https://example.com").getHttpStatusCode());
         verify(dnsResolver).resolve("target.invalid");
-        verify(transport).get(eq(next), eq(ipv6), any());
+        verify(transport).get(eq(next), eq(ipv6), any(), any());
     }
 
     @Test

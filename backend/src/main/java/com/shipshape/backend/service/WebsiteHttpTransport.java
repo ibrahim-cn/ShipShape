@@ -7,7 +7,7 @@ import java.net.http.HttpHeaders;
 import java.time.Duration;
 
 interface WebsiteHttpTransport {
-    Response get(URI uri, InetAddress validatedAddress, Duration timeout) throws IOException;
+    Response get(URI uri, InetAddress validatedAddress, Duration timeout, WebsiteCheckDeadline deadline) throws IOException;
 
     record Response(int statusCode, HttpHeaders headers) {
     }

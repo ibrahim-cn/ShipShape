@@ -14,6 +14,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ProjectInputServiceTest {
 
@@ -103,6 +107,43 @@ class ProjectInputServiceTest {
         );
 
         assertThrows(BadRequestException.class, () -> service.buildContext(List.of(oversized), "demo"));
+    }
+
+    @Test
+    void rejectsDeclaredOversizeBeforeReadingBytes() throws Exception {
+        MultipartFile oversized = mock(MultipartFile.class);
+        when(oversized.getSize()).thenReturn(ProjectInputService.MAX_FILE_BYTES + 1L);
+
+        assertEquals("Uploaded file is too large", assertThrows(BadRequestException.class,
+                () -> service.buildContext(List.of(oversized), "demo")).getMessage());
+        verify(oversized, never()).getBytes();
+    }
+
+    @Test
+    void rejectsOversizedBytesWithAnUnderreportedSize() throws Exception {
+        MultipartFile oversized = mock(MultipartFile.class);
+        when(oversized.getSize()).thenReturn(1L);
+        when(oversized.getOriginalFilename()).thenReturn("large.txt");
+        when(oversized.getBytes()).thenReturn(new byte[ProjectInputService.MAX_FILE_BYTES + 1]);
+
+        assertEquals("Uploaded file is too large", assertThrows(BadRequestException.class,
+                () -> service.buildContext(List.of(oversized), "demo")).getMessage());
+    }
+
+    @Test
+    void rejectsOversizedActualAggregateEvenWhenDeclaredSizesFit() throws Exception {
+        List<MultipartFile> files = new ArrayList<>();
+        byte[] bytes = new byte[ProjectInputService.MAX_FILE_BYTES];
+        for (int index = 0; index <= ProjectInputService.MAX_TOTAL_BYTES / bytes.length; index++) {
+            MultipartFile part = mock(MultipartFile.class);
+            when(part.getSize()).thenReturn(1L);
+            when(part.getOriginalFilename()).thenReturn("file" + index + ".txt");
+            when(part.getBytes()).thenReturn(bytes);
+            files.add(part);
+        }
+
+        assertEquals("Uploaded files are too large in total", assertThrows(BadRequestException.class,
+                () -> service.buildContext(files, "demo")).getMessage());
     }
 
     @Test
