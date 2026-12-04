@@ -9,9 +9,9 @@ export class ApiError extends Error {
 }
 
 async function readJson(response: Response): Promise<unknown> {
-  const contentType = response.headers.get('content-type') ?? ''
+  const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase()
 
-  if (!contentType.includes('application/json')) {
+  if (contentType !== 'application/json') {
     return null
   }
 
@@ -26,8 +26,8 @@ function getErrorMessage(payload: unknown, status: number): string {
   if (payload && typeof payload === 'object' && 'error' in payload) {
     const error = (payload as { error?: unknown }).error
 
-    if (typeof error === 'string' && error.trim() !== '') {
-      return error
+    if (typeof error === 'string' && error.trim() !== '' && error.length <= 256 && !/[\x00-\x1f\x7f]/.test(error)) {
+      return error.trim()
     }
   }
 
@@ -46,14 +46,14 @@ async function post(path: string, body: string | FormData): Promise<unknown> {
     response = await fetch(path, { method: 'POST', headers, body })
   } catch {
     throw new ApiError(
-      'Could not reach the ShipShape backend. Make sure it is running on port 8080.',
+      'Could not reach the ShipShape service. Check your connection and try again.',
       0,
     )
   }
 
   if (!response.ok) {
-    // An upload error may come from a proxy; don't render arbitrary response text.
-    const payload = json ? await readJson(response) : null
+    // Only use the API's JSON envelope; never render a proxy's arbitrary error page.
+    const payload = await readJson(response)
     throw new ApiError(getErrorMessage(payload, response.status), response.status)
   }
 
@@ -65,8 +65,10 @@ async function post(path: string, body: string | FormData): Promise<unknown> {
   return payload
 }
 
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
-  return (await post(path, JSON.stringify(body))) as T
+export async function postJson<T>(path: string, body: unknown, validate: (value: unknown) => value is T): Promise<T> {
+  const result = await post(path, JSON.stringify(body))
+  if (!validate(result)) throw new ApiError('The backend returned an unexpected analysis response.', 200)
+  return result
 }
 
 export function postFormData(path: string, body: FormData): Promise<unknown> {

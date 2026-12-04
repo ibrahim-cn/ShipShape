@@ -541,10 +541,12 @@ public class DockerfileAnalysisService {
         }
 
         Instruction startupInstruction = findLastInstruction(chain, "CMD", "ENTRYPOINT");
-        if (startupInstruction != null && startupInstruction.arguments().isBlank()) {
+        String arguments = startupInstruction == null ? "" : startupInstruction.arguments().strip();
+        List<String> exec = arguments.startsWith("[") ? parseJsonOperands(arguments) : null;
+        if (startupInstruction != null && (arguments.isEmpty() || exec != null && exec.isEmpty())) {
             return finding(
                     "DOCKER-005", "Startup Command", FindingStatus.WARNING, FindingSeverity.LOW,
-                    "A CMD or ENTRYPOINT instruction was found without arguments.",
+                    "A CMD or ENTRYPOINT instruction was found without a command.",
                     "Provide an explicit startup command or remove the empty instruction.",
                     filePath, startupInstruction, null,
                     "An empty startup instruction is not treated as a valid explicit command."

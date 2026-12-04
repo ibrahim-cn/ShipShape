@@ -90,9 +90,9 @@ The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If
 
 ### Run with Docker Compose
 
-From this trusted repository, run `docker compose up --build --wait`, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
+With Docker Engine or Docker Desktop and Compose v2, run `docker compose up --build --wait` from this trusted repository, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
 
-Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base-image digests and install only ShipShape's own pinned build dependencies. Use a production ingress with HTTPS and enforce egress controls separately before publishing to the internet.
+Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base digests; the frontend runtime applies signed Alpine package updates at build time. Scan and record the exact resulting image digests for release. Check the [pre-production release gate](docs/pre-production-audit.md) before publishing.
 
 The [AWS deployment packet](docs/aws-deployment.md) documents the low-cost EC2 design, exact approval requirements, rollback, and teardown. Live deployment is pending approval.
 

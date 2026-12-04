@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react'
 
 interface UrlCheckFormProps {
   onSubmit: (url: string) => void | Promise<void>
+  onEdit: () => void
   loading: boolean
 }
 
-function UrlCheckForm({ onSubmit, loading }: UrlCheckFormProps) {
+function UrlCheckForm({ onSubmit, onEdit, loading }: UrlCheckFormProps) {
   const [url, setUrl] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
 
@@ -32,7 +33,7 @@ function UrlCheckForm({ onSubmit, loading }: UrlCheckFormProps) {
           name="url"
           type="url"
           value={url}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => { setUrl(event.target.value); setValidationError(null); onEdit() }}
           placeholder="https://example.com"
           autoComplete="url"
           spellCheck={false}

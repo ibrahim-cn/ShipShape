@@ -61,7 +61,7 @@ public class DependencyAnalysisService {
             Manifest manifest = new Manifest(file.path(), format, result);
             files.add(manifest);
             String directory = parent(file.path());
-            scopes.computeIfAbsent(directory, unused -> new Scope()).files.put(format, manifest);
+            scopes.computeIfAbsent(directory, unused -> new Scope()).add(manifest);
             if (result.data() instanceof Npm npm && npm.workspace() || result.data() instanceof Lock lock && lock.workspace()) {
                 workspaces.add(directory);
             }
@@ -437,8 +437,20 @@ public class DependencyAnalysisService {
         Rule(String id, String title, String action) { this.id = id; this.title = title; this.action = action; }
     }
 
-    private record Manifest(String path, Format format, Result result) { }
-    private static final class Scope { private final Map<Format, Manifest> files = new LinkedHashMap<>(); }
+    private record Manifest(String path, Format format, Result result) {
+        boolean shrinkwrap() {
+            return path.substring(path.lastIndexOf('/') + 1).equalsIgnoreCase("npm-shrinkwrap.json");
+        }
+    }
+
+    private static final class Scope {
+        private final Map<Format, Manifest> files = new LinkedHashMap<>();
+
+        void add(Manifest manifest) {
+            // npm uses shrinkwrap ahead of package-lock even if the shrinkwrap cannot be parsed.
+            files.merge(manifest.format(), manifest, (current, next) -> current.shrinkwrap() ? current : next);
+        }
+    }
     private record Coordinate(String group, String name, String type, String classifier) { }
     private record Resolved(Coordinate key, String version, String scope, String optional, Integer line) { }
     private record MavenVersion(boolean snapshot, boolean floating) { }

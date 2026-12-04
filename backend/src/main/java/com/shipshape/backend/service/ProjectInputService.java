@@ -131,7 +131,7 @@ public class ProjectInputService {
                 || "compose.yml".equals(fileName) || "compose.yaml".equals(fileName)) {
             return ProjectFileType.COMPOSE;
         }
-        if ("package.json".equals(fileName) || "package-lock.json".equals(fileName)
+        if ("package.json".equals(fileName) || "package-lock.json".equals(fileName) || "npm-shrinkwrap.json".equals(fileName)
                 || "pom.xml".equals(fileName) || "build.gradle".equals(fileName)
                 || "build.gradle.kts".equals(fileName) || "requirements.txt".equals(fileName)
                 || "go.mod".equals(fileName) || "cargo.toml".equals(fileName)) {

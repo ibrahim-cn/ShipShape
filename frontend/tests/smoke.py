@@ -45,12 +45,33 @@ def run(page, screenshot):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('requestfailed', lambda request: errors.append(request.failure))
+    def record_console(message):
+        source = message.location['url']
+        expected_error = ('a status of 400' in message.text
+                          and source.endswith(('/api/checks/website', '/api/projects/analyze/zip')))
+        if message.type == 'error' and not expected_error:
+            errors.append(message.text)
+    page.on('console', record_console)
     page.goto('http://127.0.0.1:4173')
     page.get_by_role('textbox', name='Website URL').fill('https://invalid host')
     with page.expect_response('**/api/checks/website') as response:
         page.get_by_role('button', name='Check Website').click()
     assert response.value.status == 400
     expect(page.get_by_role('alert')).to_contain_text('Check failed')
+
+    website = {'url': 'https://example.invalid/?test=synthetic-query-tag', 'reachable': True,
+               'httpStatusCode': 200, 'responseTimeMs': 20, 'httpsEnabled': True,
+               'submittedUrlScheme': 'https', 'finalUrlScheme': 'https', 'overallStatus': 'PASS',
+               'securityHeaders': [{'headerName': 'Content-Security-Policy', 'present': True, 'value': "default-src 'self'"}],
+               'findings': []}
+    page.route('**/api/checks/website', lambda route: route.fulfill(json=website))
+    page.get_by_role('textbox', name='Website URL').fill(website['url'])
+    page.get_by_role('button', name='Check Website').click()
+    expect(page.get_by_role('heading', name='Website readiness check passed')).to_be_visible()
+    with page.expect_download() as website_download:
+        page.get_by_role('button', name='Download JSON report').click()
+    assert 'synthetic-query-tag' not in website_download.value.path().read_text()
+    page.unroute('**/api/checks/website')
 
     page.get_by_role('tab', name='Website Check').focus()
     page.keyboard.press('ArrowRight')
@@ -117,11 +138,26 @@ def run(page, screenshot):
     page.get_by_text('Upload a ZIP instead', exact=True).click()
     page.locator('#project-zip').set_input_files({'name': 'fixture.zip', 'mimeType': 'application/zip', 'buffer': archive.getvalue()})
     page.locator('#zip-name').fill('zip-smoke')
+    zip_requests = []
+    page.on('request', lambda request: zip_requests.append(request) if request.url.endswith('/api/projects/analyze/zip') else None)
     with page.expect_response('**/api/projects/analyze/zip') as response:
-        page.get_by_role('button', name='Analyze ZIP', exact=True).click()
+        page.locator('#project-zip').evaluate('(input) => { input.form.requestSubmit(); input.form.requestSubmit(); }')
     assert response.value.status == 200 and response.value.json()['source'] == 'ZIP_ARCHIVE'
+    assert len(zip_requests) == 1
     expect(page.locator('#project-result-heading')).to_have_text('zip-smoke')
     expect(page.locator('[aria-label="Uploaded file inventory"]')).to_contain_text('fixture/Dockerfile')
+    page.locator('#zip-name').fill('edited-after-zip')
+    expect(page.locator('#project-result-heading')).to_have_count(0)
+    expect(page.get_by_role('button', name='Download JSON report')).to_have_count(0)
+    page.locator('#project-zip').set_input_files({'name': 'invalid.zip', 'mimeType': 'application/zip', 'buffer': b'fixture'})
+    with page.expect_response('**/api/projects/analyze/zip') as response:
+        page.get_by_role('button', name='Analyze ZIP', exact=True).click()
+    assert response.value.status == 400
+    expect(page.get_by_role('alert')).to_contain_text(response.value.json()['error'])
+    page.get_by_role('tab', name='Dockerfile Analysis').click()
+    expect(page.locator('#dockerfile-content')).to_have_value('FROM node:20\nHEALTHCHECK CMD []\n')
+    page.locator('#dockerfile-content').fill('FROM alpine:3.22\n')
+    expect(page.locator('#dockerfile-result-heading')).to_have_count(0)
     assert not errors, errors
 
 

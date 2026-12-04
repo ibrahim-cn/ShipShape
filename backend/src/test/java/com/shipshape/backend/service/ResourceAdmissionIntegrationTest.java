@@ -141,12 +141,32 @@ class ResourceAdmissionIntegrationTest {
     }
 
     @Test
+    void frameworkErrorsKeepTheirHttpStatusWithoutLeakingInput() throws Exception {
+        assertError(send(request("/api/missing").GET().build()), 404, "Not Found");
+        var wrongMethod = send(request("/api/checks/dockerfile").GET().build());
+        assertError(wrongMethod, 405, "Method Not Allowed");
+        assertTrue(wrongMethod.headers().firstValue("Allow").orElseThrow().contains("POST"));
+        assertError(send(request("/api/checks/dockerfile").header("Content-Type", "text/plain")
+                .POST(HttpRequest.BodyPublishers.ofString("fixture")).build()), 415, "Unsupported Media Type");
+        assertError(send(request("/api/checks/dockerfile").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"content\":invalid-fixture")).build()), 400, "Request failed");
+    }
+
+    @Test
+    void servletUploadSizeLimitIsReportedAs413AndLeavesNoParts() throws Exception {
+        assertError(send(upload("servlet-limit", "x".repeat(1_048_577), false)), 413, "Upload exceeds the server size limit");
+        awaitEmptySpool();
+        assertAcceptedWhenRecovered(upload("recovered", "fixture", false));
+        awaitEmptySpool();
+    }
+
+    @Test
     void cleansTemporaryPartsAndRecoversAfterDownstreamFailure() throws Exception {
         doAnswer(call -> {
             assertFalse(parts().isEmpty(), "Failure fixture must have spooled before analysis");
             throw new IllegalStateException("Synthetic downstream failure");
         }).when(input).buildContext(anyList(), eq("fail"));
-        assertError(send(upload("fail", "fixture", false)), 400, "Request failed");
+        assertError(send(upload("fail", "fixture", false)), 500, "Request failed");
         awaitEmptySpool();
         assertAcceptedWhenRecovered(upload("recovered", "fixture", false));
         awaitEmptySpool();

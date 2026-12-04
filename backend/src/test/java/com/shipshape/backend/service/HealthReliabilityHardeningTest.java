@@ -65,6 +65,17 @@ class HealthReliabilityHardeningTest {
         spring(WEB+"include=health\nmanagement.endpoints.enabled-by-default=false\n"+H+"enabled=true","HEALTH-001","PASS",1);
         spring(WEB+"include=health\n"+H+"access=read-only\nmanagement.endpoints.access.max-permitted=none","HEALTH-001","WARNING",3);
     }
+    @Test void legacyHealthOverrideDoesNotHideCurrentGlobalAccess() {
+        spring(WEB+"include=health\n"+H+"enabled=true\nmanagement.endpoints.access.default=none",
+                "HEALTH-001","NOT_CHECKED",3);
+    }
+    @Test void managementPortAndProbeBoundaries() {
+        spring(WEB+"include=health\nmanagement.server.port=-1","HEALTH-001","WARNING",2);
+        spring(WEB+"include=health\nmanagement.server.port=65536","HEALTH-001","NOT_CHECKED",2);
+        spring(H+"probes.enabled=true\nmanagement.health.readinessstate.enabled=false","HEALTH-002","WARNING",2);
+        spring(H+"probes.enabled=true\nmanagement.health.livenessstate.enabled=maybe","HEALTH-002","NOT_CHECKED",2);
+        spring("server.shutdown=unsupported","HEALTH-004","NOT_CHECKED",1);
+    }
     @Test void probeListAndDisablement() {
         spring(H+"group.liveness.include=livenessState\n"+H+"group.readiness.include=,","HEALTH-002","WARNING",2);
         spring(H+"probes.enabled=false\n"+H+"probes.add-additional-paths=${PATHS}","HEALTH-002","WARNING",1);

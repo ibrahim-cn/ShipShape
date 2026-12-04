@@ -51,7 +51,7 @@ final class DependencyManifestParser {
         return switch (name) {
             case "pom.xml" -> Format.MAVEN;
             case "package.json" -> Format.NPM;
-            case "package-lock.json" -> Format.LOCK;
+            case "package-lock.json", "npm-shrinkwrap.json" -> Format.LOCK;
             default -> null;
         };
     }

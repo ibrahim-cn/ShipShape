@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { analyzeDockerfile } from './api/dockerfileAnalysis'
 import { ApiError } from './api/http'
 import { analyzeProjectFiles, analyzeProjectZip } from './api/projectAnalysis'
@@ -35,6 +35,7 @@ type CheckMode = (typeof CHECKS)[number]['id']
 
 function App() {
   const [activeCheck, setActiveCheck] = useState<CheckMode>('website')
+  const pending = useRef(new Set<CheckMode>())
   const [websiteResult, setWebsiteResult] = useState<ResultSnapshot<WebsiteCheckResponse> | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
   const [websiteLoading, setWebsiteLoading] = useState(false)
@@ -43,14 +44,25 @@ function App() {
   const [dockerfileLoading, setDockerfileLoading] = useState(false)
   const [projectResult, setProjectResult] = useState<ResultSnapshot<ProjectAnalysisResponse> | null>(null)
   const [projectError, setProjectError] = useState<string | null>(null)
-  const [projectLoading, setProjectLoading] = useState(false)
+  const [projectLoading, setProjectLoading] = useState<'files' | 'zip' | null>(null)
   const activeIndex = CHECKS.findIndex(({ id }) => id === activeCheck)
   const activeTab = CHECKS[activeIndex]
 
-  async function handleWebsiteSubmit(url: string) {
-    setWebsiteLoading(true)
+  function startRequest(mode: CheckMode) {
+    if (pending.current.has(mode)) return false
+    pending.current.add(mode)
+    return true
+  }
+
+  function clearWebsiteResult() {
     setWebsiteError(null)
     setWebsiteResult(null)
+  }
+
+  async function handleWebsiteSubmit(url: string) {
+    if (!startRequest('website')) return
+    setWebsiteLoading(true)
+    clearWebsiteResult()
 
     try {
       const response = await checkWebsite(url)
@@ -62,14 +74,20 @@ function App() {
           : 'An unexpected error occurred while checking the website.',
       )
     } finally {
+      pending.current.delete('website')
       setWebsiteLoading(false)
     }
   }
 
-  async function handleDockerfileSubmit(content: string) {
-    setDockerfileLoading(true)
+  function clearDockerfileResult() {
     setDockerfileError(null)
     setDockerfileResult(null)
+  }
+
+  async function handleDockerfileSubmit(content: string) {
+    if (!startRequest('dockerfile')) return
+    setDockerfileLoading(true)
+    clearDockerfileResult()
 
     try {
       const response = await analyzeDockerfile(content)
@@ -81,6 +99,7 @@ function App() {
           : 'An unexpected error occurred while analyzing the Dockerfile.',
       )
     } finally {
+      pending.current.delete('dockerfile')
       setDockerfileLoading(false)
     }
   }
@@ -90,8 +109,9 @@ function App() {
     setProjectResult(null)
   }
 
-  async function handleProjectSubmit(analyze: () => Promise<ProjectAnalysisResponse>) {
-    setProjectLoading(true)
+  async function handleProjectSubmit(mode: 'files' | 'zip', analyze: () => Promise<ProjectAnalysisResponse>) {
+    if (!startRequest('project')) return
+    setProjectLoading(mode)
     clearProjectResult()
 
     try {
@@ -100,7 +120,8 @@ function App() {
     } catch (err) {
       setProjectError(err instanceof ApiError ? err.message : 'Could not analyze the project files.')
     } finally {
-      setProjectLoading(false)
+      pending.current.delete('project')
+      setProjectLoading(null)
     }
   }
 
@@ -160,42 +181,43 @@ function App() {
         </nav>
 
         <div role="tabpanel" id="website-panel" aria-labelledby="website-tab" hidden={activeCheck !== 'website'}>
-          {activeCheck === 'website' && <>
-            <UrlCheckForm onSubmit={handleWebsiteSubmit} loading={websiteLoading} />
-            {websiteLoading && <p className="field-hint" role="status">Checking website…</p>}
+          <UrlCheckForm onSubmit={handleWebsiteSubmit} onEdit={clearWebsiteResult} loading={websiteLoading} />
+          {websiteLoading && <p className="field-hint" role="status">Checking website…</p>}
 
-            {websiteError && (
-              <div className="alert alert-error" role="alert">
-                <strong>Check failed</strong>
-                <span>{websiteError}</span>
-              </div>
-            )}
+          {websiteError && (
+            <div className="alert alert-error" role="alert">
+              <strong>Check failed</strong>
+              <span>{websiteError}</span>
+            </div>
+          )}
 
-            {websiteResult && <><ReportDownload source={{ type: 'website', ...websiteResult }} /><CheckResult result={websiteResult.result} /></>}
-          </>}
+          {websiteResult && <><ReportDownload source={{ type: 'website', ...websiteResult }} /><CheckResult result={websiteResult.result} /></>}
         </div>
         <div role="tabpanel" id="dockerfile-panel" aria-labelledby="dockerfile-tab" hidden={activeCheck !== 'dockerfile'}>
-          {activeCheck === 'dockerfile' && <>
-            <DockerfileCheckForm
-              onSubmit={handleDockerfileSubmit}
-              loading={dockerfileLoading}
-            />
-            {dockerfileLoading && <p className="field-hint" role="status">Analyzing Dockerfile…</p>}
+          <DockerfileCheckForm
+            onSubmit={handleDockerfileSubmit}
+            onEdit={clearDockerfileResult}
+            loading={dockerfileLoading}
+          />
+          {dockerfileLoading && <p className="field-hint" role="status">Analyzing Dockerfile…</p>}
 
-            {dockerfileError && (
-              <div className="alert alert-error" role="alert">
-                <strong>Analysis failed</strong>
-                <span>{dockerfileError}</span>
-              </div>
-            )}
+          {dockerfileError && (
+            <div className="alert alert-error" role="alert">
+              <strong>Analysis failed</strong>
+              <span>{dockerfileError}</span>
+            </div>
+          )}
 
-            {dockerfileResult && <><ReportDownload source={{ type: 'dockerfile', ...dockerfileResult }} /><DockerfileResult result={dockerfileResult.result} /></>}
-          </>}
+          {dockerfileResult && <><ReportDownload source={{ type: 'dockerfile', ...dockerfileResult }} /><DockerfileResult result={dockerfileResult.result} /></>}
         </div>
         <div role="tabpanel" id="project-panel" aria-labelledby="project-tab" hidden={activeCheck !== 'project'}>
-          <ProjectUploadForm onSubmit={(files: ProjectUpload[], name) => handleProjectSubmit(() => analyzeProjectFiles(files, name))}
-            onEdit={clearProjectResult} loading={projectLoading} />
-          <ProjectZipForm onSubmit={(file, name) => void handleProjectSubmit(() => analyzeProjectZip(file, name))} loading={projectLoading} />
+          <ProjectUploadForm onSubmit={(files: ProjectUpload[], name) => handleProjectSubmit('files', () => analyzeProjectFiles(files, name))}
+            onEdit={clearProjectResult} loading={projectLoading !== null} />
+          <ProjectZipForm onSubmit={(file, name) => void handleProjectSubmit('zip', () => analyzeProjectZip(file, name))}
+            onEdit={clearProjectResult} loading={projectLoading !== null} />
+          {projectLoading && <p className="field-hint" role="status">
+            {projectLoading === 'zip' ? 'Analyzing ZIP archive…' : 'Analyzing selected project files…'}
+          </p>}
           {projectError && (
             <div className="alert alert-error" role="alert">
               <strong>Project analysis failed</strong>

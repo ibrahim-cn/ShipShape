@@ -171,8 +171,10 @@ public class HealthReliabilityAnalysisService {
         var exclude = setting(settings, "management.endpoints.web.exposure.exclude");
         var healthEnabled = setting(settings, "management.endpoint.health.enabled");
         var healthAccess = setting(settings, "management.endpoint.health.access");
-        if (healthEnabled == null && healthAccess == null) {
+        if (healthEnabled == null) {
             healthEnabled = setting(settings, "management.endpoints.enabled-by-default");
+        }
+        if (healthAccess == null) {
             healthAccess = setting(settings, "management.endpoints.access.default");
         }
         var maximumAccess = setting(settings, "management.endpoints.access.max-permitted");

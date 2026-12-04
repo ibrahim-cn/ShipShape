@@ -4,7 +4,7 @@
 
 ShipShape uses a REST API to connect the React and TypeScript frontend with the Java Spring Boot backend.
 
-The current backend implements a health endpoint, a website readiness check, rule-based static Dockerfile analysis, and a multipart project file upload endpoint. The website readiness check validates a submitted URL, checks whether the website is reachable, and returns the HTTP status code and other readiness information. Dockerfile analysis parses submitted content as text and applies predefined rules without executing the Dockerfile. The project upload endpoint builds a request-scoped shared project context, classifies uploaded files, and runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, and health/reliability analyzers through a common pipeline.
+The backend implements health, website readiness, static Dockerfile analysis, and multipart project analysis for selected files or a ZIP. Website checks distinguish receiving a response from a successful target status. The project analysis pipeline runs Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration, dependency manifest, health/reliability, CI/CD and dependency advisory analyzers. Advisory lookup requires explicit operator opt-in and an approved package allowlist.
 
 The implemented check and project analysis APIs return structured findings with `PASS`, `WARNING`, `FAIL`, `NOT_CHECKED`, `NOT_APPLICABLE`, or `ERROR` statuses, rule-specific severities, explanations, and suggested actions where applicable. Incomplete coverage is reported explicitly and is never represented as an overall `PASS`.
 
@@ -16,8 +16,9 @@ The implemented check and project analysis APIs return structured findings with 
 | `POST` | `/api/checks/website` | Implemented |
 | `POST` | `/api/checks/dockerfile` | Implemented |
 | `POST` | `/api/projects/analyze/files` | Implemented |
+| `POST` | `/api/projects/analyze/zip` | Implemented |
 
-The implemented endpoints do not use a version prefix. Existing check endpoints are `POST /api/checks/website` and `POST /api/checks/dockerfile`. The shared project analysis endpoint is `POST /api/projects/analyze/files`.
+The endpoints do not use a version prefix. The API returns JSON error envelopes with a safe `error` string for handled failures. Framework errors preserve their HTTP status (for example `404`, `405` and `415`). Servlet multipart size rejection is `413`; application input validation remains `400`, capacity rejection is `503`, and unexpected internal failures are `500`.
 
 ## 2. API Endpoints
 
@@ -84,17 +85,19 @@ The implemented endpoints do not use a version prefix. Existing check endpoints 
 
 **Reachability Definition:**
 
-A website is reported as reachable when the final HTTP status code is in the `200–399` range. If the target server returns a `4xx` or `5xx` status code, the API still returns HTTP `200` with the actual target status code and `reachable` set to `false`. A redirect response without a `Location` header is not followed and is also reported with `reachable` set to `false`.
+A website is reported as reachable when a final HTTP response was received. Target `4xx` and `5xx` responses still have `reachable: true`, with a separate `FAIL` HTTP-status finding. A redirect without a usable `Location` is not followed and is reported separately as a status warning. Invalid targets and transport errors use the API error envelope.
 
 **Response Fields:**
 
 | Field | Type | Description |
 |---|---|---|
 | `url` | string | The URL submitted in the request. |
-| `reachable` | boolean | Whether the final HTTP status code is in the `200–399` range. |
+| `reachable` | boolean | Whether a final HTTP response was received, independent of its status. |
 | `httpStatusCode` | integer or null | The HTTP status code returned by the target server. |
 | `responseTimeMs` | integer or null | Elapsed milliseconds through the final response headers, including DNS and redirects. |
-| `httpsEnabled` | boolean | Whether the submitted URL uses HTTPS. |
+| `submittedUrlScheme` | string | Scheme of the submitted URL. |
+| `finalUrlScheme` | string | Scheme of the final response URL. |
+| `httpsEnabled` | boolean | Whether the final connection uses HTTPS. |
 | `securityHeaders` | array | Results for the selected security headers. |
 | `overallStatus` | string | The combined result: `PASS`, `WARNING`, or `FAIL`. |
 | `findings` | array | Individual findings with status, explanation, and suggested action. |
@@ -188,7 +191,7 @@ The following example is illustrative. Actual values depend on the submitted URL
 
 **Status Codes:**
 
-- `200 OK`: The check completed and a website-check response was returned. This includes target responses with `4xx` or `5xx` status codes; in those cases, `reachable` is `false` and `httpStatusCode` contains the target status.
+- `200 OK`: The check received a final HTTP response. Target `4xx` or `5xx` responses still have `reachable: true`; `httpStatusCode` contains the target status and the HTTP-status finding fails.
 - `400 Bad Request`: The URL is missing, malformed, has an invalid host, uses an unsupported scheme, contains credentials, is blocked, times out, or cannot be requested successfully.
 - `503 Service Unavailable`: The fixed website worker pool is saturated or unavailable. The response retains the `{"error":"..."}` shape. A timed-out native lookup still occupies its worker until it exits.
 
@@ -357,7 +360,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 - Treat comments, explicit or example-file placeholders, empty values, environment references, secret-store references, runtime lookups, and mixed literal/reference values as non-literal or unresolved values; literal dollar-sign and misleading `test`/`your` prefixes remain literal credentials.
 - Keep Compose environment assignment findings in `COMPOSE.SUPPORT.ENVIRONMENT_SECRETS`; only covered assignments are deduplicated, while raw token, key, private-key, URL-credential, and fallback patterns are still reported by the secret detector.
 - Never include raw or partially exposed credential values in `maskedEvidence`, explanations, limitations, or error messages.
-- Parse uploaded `pom.xml`, `package.json`, and `package-lock.json` files with constrained XML/JSON readers; compare manifests only with supported lockfiles uploaded beside them.
+- Parse uploaded `pom.xml`, `package.json`, `package-lock.json`, and `npm-shrinkwrap.json` files with constrained XML/JSON readers; compare npm manifests only with supported lockfiles uploaded beside them.
 - Keep dependency names, versions, properties, registry URLs, and parser details out of findings and error messages.
 - Evaluate health and reliability settings as bounded static data; never execute healthcheck commands, inspect runtime health, enforce resource limits, or return raw configuration values, commands, or durations.
 
@@ -368,7 +371,7 @@ The abbreviated example shows the field shape; a real response includes all eigh
 | `COMPOSE-001` | Compose Structure Validation | A non-empty string-keyed `services` mapping passes; a missing or invalid mapping fails and stops deeper rules. | `HIGH` on `FAIL`, `INFO` otherwise |
 | `COMPOSE-002` | Image Version Policy | Explicit version tags and valid digests pass; untagged images and explicit `latest` produce `WARNING`; variables, invalid digests, and build-only services are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `COMPOSE-003` | Privileged Containers | `privileged: true` fails; explicit `false` or absence passes; unresolved values are `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
-| `COMPOSE-004` | Container User | Root user/group forms fail; explicit non-root users pass; missing or variable users are `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `COMPOSE-004` | Container User | Root users fail, an explicit root group with a non-root user warns, and explicit non-root users otherwise pass; missing or variable users are `NOT_CHECKED`. | `HIGH` on `FAIL`, `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `COMPOSE-005` | Docker Socket Access | Recognized socket paths in short or long volume syntax fail, including read-only mounts; variable paths that could resolve to a socket are `NOT_CHECKED`; other mounts are handled by `COMPOSE-010` only. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `COMPOSE-006` | Host Network Isolation | `network_mode: host`, `pid: host`, and `ipc: host` produce separate contextual `WARNING` findings; unresolved values are `NOT_CHECKED`. | `MEDIUM` on warning, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `COMPOSE-007` | Published Ports | Explicit, loopback, specific-interface, all-interface, IPv6, and long-syntax bindings are distinguished from `expose`; single-token ports and long syntax without `published` produce a dynamic-publication `WARNING`; malformed declarations are `NOT_CHECKED`; no public reachability is inferred. | `HIGH` for broad database/admin ports, `MEDIUM` for other broad or dynamic bindings, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
@@ -477,7 +480,7 @@ Limits include 200,000 characters and 5,000 lines per file, 2,000 characters per
 | Rule ID | Check | Status logic | Severity |
 |---|---|---|---|
 | `DEP-001` | Manifest or lockfile structure | Readable supported syntax and dependency structure passes. Malformed syntax or structure fails. Binary, unsupported, unreadable, or over-limit input is `NOT_CHECKED`. No supported manifest produces `NOT_CHECKED`. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
-| `DEP-002` | npm lockfile availability | A supported adjacent `package-lock.json` passes. A manifest with direct dependencies and no lockfile warns; a lock-only directory, empty manifest, or unreadable lockfile is `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
+| `DEP-002` | npm lockfile availability | A supported adjacent npm lockfile passes. `npm-shrinkwrap.json` takes precedence over `package-lock.json`. A manifest with direct dependencies and no lockfile warns; a lock-only directory, empty manifest, or unreadable lockfile is `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `DEP-003` | npm manifest and lockfile consistency | Matching root identity, direct declarations, supported group membership, and locked versions pass. Root/group/spec drift or an unsatisfied concrete locked version fails. Missing or unusable lock data, workspaces, aliases, nonstandard sources, and unsupported version expressions are `NOT_CHECKED`. Version 1 peer resolution is not assumed. | `HIGH` on `FAIL`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `DEP-004` | npm direct version reproducibility | A consistent lockfile passes, including for supported floating ranges. An inconsistent lockfile or a floating declaration without a lockfile warns. Non-floating declarations without sufficient lock evidence are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
 | `DEP-005` | Maven `SNAPSHOT` versions | A direct `SNAPSHOT` selector, including a value supplied by local dependency management, warns. Fixed selectors pass. Unresolved versions are `NOT_CHECKED`. | `MEDIUM` on `WARNING`, `LOW` on `NOT_CHECKED`, `INFO` otherwise |
@@ -489,7 +492,7 @@ Supported Maven inputs are `pom.xml` files with model version `4.0.0`; Maven sup
 
 Supported npm ranges are compared offline, including exact versions, comparisons, caret, tilde, hyphen, wildcard, `x`/`*`, `||`, prerelease, and build-metadata handling documented by the `NpmVersionSpec` tests. Tags, Git/file/URL sources, and unsupported expressions are `NOT_CHECKED`.
 
-Manifests are scoped by parent upload directory: a `pom.xml`, `package.json`, and `package-lock.json` are compared only when their uploaded parent directories match. Supporting findings use `DEPENDENCIES.NOT_CHECKED`, `DEPENDENCIES.PARSE_ERROR`, and `DEPENDENCIES.LIMIT` for unreadable, malformed, or bounded input. Malformed input also produces `DEP-001=FAIL`; a duplicate dependency-map key produces `DEP-008=FAIL`.
+Manifests are scoped by parent upload directory: `package.json` is compared only with its adjacent npm lockfile; POM analysis uses declarations and local management in the same POM. Supporting findings use `DEPENDENCIES.NOT_CHECKED`, `DEPENDENCIES.PARSE_ERROR`, and `DEPENDENCIES.LIMIT` for unreadable, malformed, or bounded input. Malformed input also produces `DEP-001=FAIL`; a duplicate dependency-map key produces `DEP-008=FAIL`.
 
 XML parsing disables DOCTYPE declarations, external general and parameter entities, external DTDs, and external schemas. JSON parsing uses document-length, nesting-depth, token-count, name-length, string-length, and number-length constraints. Limits include 512,000 characters per manifest, 32 nesting levels, 40,000 JSON tokens, 12,000 XML elements, 512 declarations per manifest, 2,000 lock entries, and 6,000 retained project entries. Dependency names, declared versions, property values, registry URLs, and raw parser messages are never returned. Findings use normalized file paths, available line numbers, fixed explanations, and `dependency-metadata (values withheld)` evidence.
 
@@ -584,7 +587,7 @@ The module uses the bounded manifest parsers and supports literal numeric Maven 
   "projectName": "demo",
   "overallStatus": "WARNING",
   "coverageComplete": false,
-  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY"],
+  "implementedModules": ["DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "incompleteModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "notCheckedModules": ["COMPOSE", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"],
   "findings": [

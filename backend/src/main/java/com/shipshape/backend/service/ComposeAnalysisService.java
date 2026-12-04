@@ -713,12 +713,21 @@ public class ComposeAnalysisService {
             ));
         }
 
-        String userPart = user.split(":", -1)[0].trim();
+        String[] identity = user.split(":", -1);
+        String userPart = identity[0].trim();
         if ("root".equalsIgnoreCase(userPart) || "0".equals(userPart)) {
             return List.of(finding(
                     "COMPOSE-004", "Container User", FindingStatus.FAIL, FindingSeverity.HIGH,
                     "Service '" + serviceIdentifier + "' explicitly runs as the root user, including forms such as root:root, 0, 0:0, or root with a non-root group.",
                     "Use an explicit non-root user and group that have only the permissions the service requires.",
+                    filePath, line(lines, userPath), "user", serviceIdentifier
+            ));
+        }
+        if (identity.length == 2 && ("root".equalsIgnoreCase(identity[1].trim()) || "0".equals(identity[1].trim()))) {
+            return List.of(finding(
+                    "COMPOSE-004", "Container User", FindingStatus.WARNING, FindingSeverity.MEDIUM,
+                    "Service '" + serviceIdentifier + "' explicitly selects the root group for a non-root user.",
+                    "Prefer a non-root group unless access granted to the root group is needed.",
                     filePath, line(lines, userPath), "user", serviceIdentifier
             ));
         }
@@ -888,13 +897,18 @@ public class ComposeAnalysisService {
             Binding binding = binding(port.bind());
             boolean databasePort = isDatabasePort(port.hostPort()) || isDatabasePort(port.targetPort());
             if (port.dynamic()) {
+                String interfaceDescription = switch (binding) {
+                    case LOOPBACK -> " on an explicit loopback binding.";
+                    case SPECIFIC -> " on a specified interface.";
+                    case ALL -> " on all interfaces.";
+                };
                 findings.add(finding(
                         "COMPOSE-007", ruleName, FindingStatus.WARNING,
-                        databasePort ? FindingSeverity.HIGH : FindingSeverity.MEDIUM,
-                        databasePort
-                                ? "Service '" + serviceIdentifier + "' publishes an identifiable database or administrative port to a dynamically assigned host port on all interfaces."
-                                : "Service '" + serviceIdentifier + "' publishes a container port to a dynamically assigned host port on all interfaces.",
-                        "Declare an explicit loopback or specific-interface binding, or document the need for a dynamically assigned all-interface port.",
+                        binding == Binding.ALL && databasePort ? FindingSeverity.HIGH : FindingSeverity.MEDIUM,
+                        "Service '" + serviceIdentifier + (databasePort ? "' publishes a database or administrative port"
+                                : "' publishes a container port") + " to a dynamically assigned host port" + interfaceDescription,
+                        binding == Binding.ALL ? "Limit the host binding unless dynamic all-interface publication is required."
+                                : "Document how clients discover the dynamically assigned port, or pin a host port where required.",
                         filePath, line(lines, port.path()), token, serviceIdentifier,
                         "The random host port was not resolved; runtime allocation, network controls, and public reachability were not inspected."
                 ));
@@ -1420,7 +1434,7 @@ public class ComposeAnalysisService {
     }
 
     private boolean containsVariable(String value) {
-        return value != null && value.contains("${");
+        return value != null && hasInterpolation(value);
     }
 
     private boolean containsVariable(List<?> values) {
@@ -1504,7 +1518,7 @@ public class ComposeAnalysisService {
 
     private Volume shortVolume(String raw, String path) {
         String value = raw.trim();
-        String[] parts = value.split(":", -1);
+        String[] parts = splitShortVolume(value);
         if (parts.length == 1) {
             String target = parts[0];
             return new Volume(
@@ -1521,8 +1535,25 @@ public class ComposeAnalysisService {
                 || (mode != null && mode.isBlank());
         return new Volume(
                 source, target, mode, readOnly, named, source.isEmpty(),
-                containsVariable(source) || containsVariable(target), malformed, path
+                containsVariable(value), malformed, path
         );
+    }
+
+    private String[] splitShortVolume(String volume) {
+        List<String> fields = new ArrayList<>(3);
+        int start = 0;
+        for (int i = 0; i < volume.length(); i++) {
+            if (volume.charAt(i) != ':') continue;
+            char first = volume.charAt(start);
+            if (i == start + 1 && i + 1 < volume.length()
+                    && (first >= 'A' && first <= 'Z' || first >= 'a' && first <= 'z')
+                    && (volume.charAt(i + 1) == '/' || volume.charAt(i + 1) == '\\')) continue;
+            if (fields.size() == 3) return new String[]{"", "", "", ""}; // Too many fields.
+            fields.add(volume.substring(start, i));
+            start = i + 1;
+        }
+        fields.add(volume.substring(start));
+        return fields.toArray(String[]::new);
     }
 
     private boolean isHostPath(String path) {
@@ -1740,12 +1771,11 @@ public class ComposeAnalysisService {
             }
             String bind = value.substring(0, close + 1);
             String rest = value.substring(close + 1);
-            if (rest.startsWith(":")) {
-                rest = rest.substring(1);
-            }
-            String[] tokens = rest.split(":", -1);
-            if (tokens.length == 2 && !tokens[0].isBlank() && !tokens[1].isBlank()) {
-                return publishedPort(bind, tokens[0], tokens[1], variable, path);
+            if (!rest.startsWith(":")) return malformedPort(false, variable, path);
+            String[] tokens = rest.substring(1).split(":", -1);
+            if (tokens.length == 2 && !tokens[1].isBlank()) {
+                return tokens[0].isEmpty() ? dynamicPort(bind, tokens[1], variable, path)
+                        : publishedPort(bind, tokens[0], tokens[1], variable, path);
             }
             return malformedPort(false, variable, path);
         }
@@ -1760,8 +1790,9 @@ public class ComposeAnalysisService {
         if (tokens.length == 2 && !tokens[0].isBlank() && !tokens[1].isBlank()) {
             return publishedPort(null, tokens[0], tokens[1], variable, path);
         }
-        if (tokens.length == 3 && !tokens[0].isBlank() && !tokens[1].isBlank() && !tokens[2].isBlank()) {
-            return publishedPort(tokens[0], tokens[1], tokens[2], variable, path);
+        if (tokens.length == 3 && !tokens[0].isBlank() && !tokens[2].isBlank()) {
+            return tokens[1].isEmpty() ? dynamicPort(tokens[0], tokens[2], variable, path)
+                    : publishedPort(tokens[0], tokens[1], tokens[2], variable, path);
         }
         return malformedPort(false, variable, path);
     }
@@ -1794,16 +1825,17 @@ public class ComposeAnalysisService {
         if (test.isEmpty()) {
             return false;
         }
-        String first = text(test.get(0));
+        if (!(test.get(0) instanceof String first)) {
+            return false;
+        }
         if (!"CMD".equalsIgnoreCase(first) && !"CMD-SHELL".equalsIgnoreCase(first)) {
             return false;
         }
-        if (test.size() < 2) {
+        if (test.size() < 2 || "CMD-SHELL".equalsIgnoreCase(first) && test.size() != 2) {
             return false;
         }
         for (int index = 1; index < test.size(); index++) {
-            String token = text(test.get(index));
-            if (token == null || token.isBlank()) {
+            if (!(test.get(index) instanceof String token) || index == 1 && token.isBlank()) {
                 return false;
             }
         }
