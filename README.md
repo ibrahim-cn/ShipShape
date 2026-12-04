@@ -77,6 +77,12 @@ curl -fsS http://localhost:8080/api/health
 
 The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If you change the backend port, update the proxy target. Upload settings are in [`application.properties`](backend/src/main/resources/application.properties): the browser and API enforce **200 files**, **512,000 bytes per file**, and **5,000,000 bytes total**. The servlet accepts 201 parts, including the optional project name, and can spool nonempty parts to temporary disk storage immediately at `file-size-threshold=0B`. The application does not persist uploads. Press `Ctrl+C` in both server terminals when finished.
 
+### Run with Docker Compose
+
+From this trusted repository, run `docker compose up --build --wait`, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
+
+Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base-image digests and install only ShipShape's own pinned build dependencies. Use a production ingress with HTTPS and enforce egress controls separately before publishing to the internet.
+
 Each website check has one **10-second** deadline through the final response headers, including DNS and redirects. The checker keeps GET semantics and closes the connection without draining the body. `shipshape.limits.website-concurrency` defaults to **4** active checks and `shipshape.limits.multipart-concurrency` to **2** active uploads, with independent admission and JSON HTTP `503` on saturation. These are conservative starting points for a low-resource deployment: they bound concurrent DNS/socket work and limit simultaneous temporary files and CPU-heavy project analyses. Tune them against the instance's CPU, memory and temporary storage.
 
 Project Analysis defaults to **4 analyzer workers and a queue of 4** (`shipshape.limits.analyzer-concurrency`), **2,000 ms per module** (`shipshape.limits.analyzer-timeout-ms`, including queue time), and **10,000 ms for analysis after reading the input** (`shipshape.limits.project-analysis-timeout-ms`). A failed module yields a sanitized `ERROR`; a timed-out, cancelled, or unavailable module is `NOT_CHECKED`. Completed findings remain visible. An upload slot stays held through servlet cleanup and until any of its still-running workers exit.

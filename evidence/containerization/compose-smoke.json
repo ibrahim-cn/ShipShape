@@ -1,0 +1,57 @@
+{
+  "services": {
+    "backend": {
+      "user": "10001:10001",
+      "health": "healthy",
+      "memory_limit_bytes": 536870912,
+      "cpus": 1.0
+    },
+    "frontend": {
+      "user": "101:101",
+      "health": "healthy",
+      "memory_limit_bytes": 100663296,
+      "cpus": 0.25
+    }
+  },
+  "health_ms": 16.2,
+  "self_analysis_ms": 26.1,
+  "self_analysis_status": "NOT_CHECKED",
+  "coverage_complete": false,
+  "module_statuses": {
+    "DOCKERFILE": "PASS",
+    "COMPOSE": "NOT_CHECKED",
+    "SECRETS": "PASS",
+    "ENVIRONMENT": "NOT_CHECKED",
+    "IGNORE": "NOT_CHECKED",
+    "SPRING_CONFIG": "NOT_CHECKED",
+    "DEPENDENCIES": "NOT_CHECKED",
+    "HEALTH_RELIABILITY": "NOT_CHECKED",
+    "CI_CD": "NOT_CHECKED",
+    "VULNERABILITIES": "NOT_CHECKED"
+  },
+  "nonpassing_rules": [
+    "CICD.INPUT",
+    "COMPOSE-007",
+    "DEP-001",
+    "ENV-001",
+    "ENV-002",
+    "ENV-003",
+    "ENV-004",
+    "HEALTH_RELIABILITY.SPRING.NOT_CHECKED",
+    "IGNORE-001",
+    "IGNORE-004",
+    "IGNORE-006",
+    "SPRING-001",
+    "VULN.DISABLED"
+  ],
+  "local_sample": {
+    "backend": {
+      "memory": "191.5MiB / 512MiB",
+      "cpu": "2.62%"
+    },
+    "frontend": {
+      "memory": "2.402MiB / 96MiB",
+      "cpu": "0.00%"
+    }
+  }
+}

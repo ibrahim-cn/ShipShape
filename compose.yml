@@ -1,0 +1,56 @@
+services:
+  backend:
+    image: shipshape/backend:local
+    build: ./backend
+    user: '10001:10001'
+    environment:
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 15s
+      SHIPSHAPE_ADVISORIES_ENABLED: 'false'
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=50.0 -XX:ActiveProcessorCount=2'
+    stop_grace_period: 22s
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=40m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 160
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --max-time, '2', 'http://127.0.0.1:8080/api/health']
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+
+  frontend:
+    image: shipshape/frontend:local
+    build: ./frontend
+    user: '101:101'
+    ports:
+      - '127.0.0.1:${SHIPSHAPE_PORT:-4173}:8080'
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=24m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.25
+    mem_limit: 96m
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/api/health']
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
