@@ -14,7 +14,7 @@ Basic deployment checks are easy to overlook when website behavior, container de
 |---|---|
 | **Website Check** | Reachability, upstream HTTP status, elapsed time across redirects, final HTTPS use, and basic checks for HSTS, Content Security Policy, and X-Content-Type-Options. |
 | **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Bounded parsing handles variable references, heredocs, COPY/ADD operand forms, continuations, and broad permission patterns; unsupported or skipped syntax is reported explicitly. |
-| **Project Analysis** | Select files with project-relative paths or upload a bounded ZIP. Ten modules cover Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, CI/CD and opt-in OSV lookups for approved public packages. |
+| **Project Analysis** | Select files with project-relative paths or upload a bounded ZIP. Ten modules cover Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, CI/CD and opt-in OSV lookups for allowlisted public packages. Together with Website Check, these are eleven analysis modules; the standalone Dockerfile workflow reuses the project Dockerfile rule service. |
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
 
@@ -100,6 +100,8 @@ Each website check has one **10-second** deadline through the final response hea
 
 Project Analysis defaults to **4 analyzer workers and a queue of 4** (`shipshape.limits.analyzer-concurrency`), **2,000 ms per module** (`shipshape.limits.analyzer-timeout-ms`, including queue time), and **10,000 ms for analysis after reading the input** (`shipshape.limits.project-analysis-timeout-ms`). A failed module yields a sanitized `ERROR`; a timed-out, cancelled, or unavailable module is `NOT_CHECKED`. Completed findings remain visible. An upload slot stays held through servlet cleanup and until any of its still-running workers exit.
 
+Live OSV lookup is opt-in (`shipshape.advisories.enabled`) and restricted to an explicit public-package allowlist (`shipshape.advisories.public-packages`). Each lookup has a bounded deadline (`shipshape.advisories.timeout-ms`, default **1,500 ms**, allowed **100–5,000 ms**) that covers DNS, TLS and the request and stays below the 2,000 ms analyzer budget. A timeout is reported as an explicit `VULN.LOOKUP` gap, not as a clean result.
+
 ## Usage examples
 
 ### Website Check
@@ -111,12 +113,11 @@ Submit `https://example.com`. The recorded run returned upstream HTTP 200 and sh
 Paste this synthetic example and select **Analyze Dockerfile**:
 
 ```dockerfile
-FROM node:20-alpine
+FROM alpine:3.22
 WORKDIR /app
-COPY package.json .
-USER node
-HEALTHCHECK CMD true
-CMD ["node", "server.js"]
+USER 10001
+HEALTHCHECK CMD test -f /tmp/ready
+CMD ["example-service"]
 ```
 
 This is text for the analyzer, not a build recipe for ShipShape. The recorded standalone result had eight passing core findings.
@@ -152,7 +153,9 @@ From the repository root:
 (cd frontend && npm ci && npm test && npm run build)
 ```
 
-The [final validation record](evidence/final-system/) contains **563 passing Java 17 tests across 48 suites**, **nine frontend tests**, a packaged JAR, a production bundle, and real Compose/API and browser checks. Reproduce the browser workflow with `python3 frontend/tests/smoke.py` after both builds and installing Playwright Chromium. See the [hosted CI evidence](evidence/github-actions/) and [original requirement traceability](evidence/week-08/requirements-traceability.md).
+The final local verification recorded **585 passing backend tests across 49 suites** on JDK 17 and **15 passing frontend tests**, with **91.63% line** and **77.57% branch** coverage. The prior pre-production audit at `2948bdbc08c2a6a57a92bf5bcc839d1ae6151d83` recorded 582 backend tests and passed [hosted CI run 47417369052](https://github.com/ibrahim-cn/ShipShape/actions/runs/47417369052); see the [main workflow runs](https://github.com/ibrahim-cn/ShipShape/actions/workflows/verify.yml?query=branch%3Amain) for the latest revision. The [earlier system validation](evidence/final-system/) recorded 563 backend and nine frontend tests at its own checkpoint; those counts are historical.
+
+Reproduce the browser workflow with `python3 frontend/tests/smoke.py` from the repository root after both builds and installing Playwright Chromium. The smoke test uses a simulated successful website response for one browser case; its other requests go to the local backend. See the [pre-production verification record](evidence/pre-production-audit/verification.md) and [original requirement traceability](evidence/week-08/requirements-traceability.md).
 
 ## Repository structure
 
@@ -168,9 +171,10 @@ The [final validation record](evidence/final-system/) contains **563 passing Jav
 
 ## Known limitations
 
-- Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately.
+- Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately. Live OSV results depend on external service availability; a timeout produces an explicit `VULN.LOOKUP` gap rather than a false clean result.
 - Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Production egress and load behavior remain unverified.
 - Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred and AWS deployment is pending approval.
+- [CVE-2026-133325](evidence/pre-production-audit/advisories.md) remains an open Tomcat dependency finding. The conditional release recommendation is scoped to the reviewed single-instance, reviewer-restricted configuration, without the affected TLS-PSK clustering path. NFR-02 and NFR-03 remain **PARTIAL** pending cloud acceptance.
 
 ## Future improvements
 
