@@ -179,4 +179,4 @@ Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. The isolated pipeline includes [CI/CD analysis](../evidence/task-10/) and [opt-in dependency advisory lookup](../evidence/task-11/). See the [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md) for the original system diagram. ZIP input, GitHub repository intake, and AWS deployment are not implemented.
+The local browser supports website, Dockerfile, selected project files and bounded ZIP intake. ZIP processing shares the multipart lease, decoders and isolated project pipeline; it never expands files onto the host filesystem. The isolated pipeline includes [CI/CD analysis](../evidence/task-10/) and [opt-in dependency advisory lookup](../evidence/task-11/). Remote repository intake is deferred.

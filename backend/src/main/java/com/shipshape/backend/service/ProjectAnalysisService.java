@@ -61,7 +61,7 @@ public class ProjectAnalysisService implements AutoCloseable {
             "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
             "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
             "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
-            "ZIP input and GitHub repository input are not implemented.",
+            "ZIP input reads supported files within archive limits; remote repository intake is not supported.",
             "Uploaded files are not executed or built. Opt-in advisory queries send only approved public package identities and exact versions.",
             "A timed-out analyzer is asked to stop. If it ignores interruption, it retains worker and upload capacity until it exits."
     );
@@ -108,7 +108,14 @@ public class ProjectAnalysisService implements AutoCloseable {
     }
 
     public ProjectAnalysisResponse analyzeFiles(List<MultipartFile> files, String projectName, ProjectUploadLease lease) {
-        ProjectContext context = projectInputService.buildContext(files, projectName);
+        return analyze(projectInputService.buildContext(files, projectName), lease);
+    }
+
+    public ProjectAnalysisResponse analyzeArchive(MultipartFile archive, String projectName, ProjectUploadLease lease) {
+        return analyze(projectInputService.buildArchiveContext(archive, projectName), lease);
+    }
+
+    private ProjectAnalysisResponse analyze(ProjectContext context, ProjectUploadLease lease) {
         long projectDeadline = System.nanoTime() + projectTimeoutNanos;
 
         List<Finding> findings = new ArrayList<>();

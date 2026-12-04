@@ -32,6 +32,7 @@ The React client sends relative `/api` requests to the Vite development proxy on
 | `POST /api/checks/website` | JSON with `url`. |
 | `POST /api/checks/dockerfile` | JSON with Dockerfile `content`. |
 | `POST /api/projects/analyze/files` | Browser-generated `multipart/form-data` with repeated `files` parts and optional `projectName`. |
+| `POST /api/projects/analyze/zip` | One `archive` ZIP part and optional `projectName`; same project response. |
 
 See the [API contract](api/api-design.md), [component design](architecture/component-design.md), and [diagram guide: Week 3 to Week 7](evidence/week-08/architecture-diagram-guide.md).
 
@@ -149,7 +150,7 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 
 - Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately.
 - Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Production egress and load behavior remain unverified.
-- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP and repository intake and AWS deployment are not implemented.
+- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred and AWS deployment is pending approval.
 
 ## Future improvements
 

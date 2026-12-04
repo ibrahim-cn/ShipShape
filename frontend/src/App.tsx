@@ -1,13 +1,14 @@
 import { useState, type KeyboardEvent } from 'react'
 import { analyzeDockerfile } from './api/dockerfileAnalysis'
 import { ApiError } from './api/http'
-import { analyzeProjectFiles } from './api/projectAnalysis'
+import { analyzeProjectFiles, analyzeProjectZip } from './api/projectAnalysis'
 import { checkWebsite } from './api/websiteCheck'
 import CheckResult from './components/CheckResult'
 import DockerfileCheckForm from './components/DockerfileCheckForm'
 import DockerfileResult from './components/DockerfileResult'
 import ProjectAnalysisResult from './components/ProjectAnalysisResult'
 import ProjectUploadForm from './components/ProjectUploadForm'
+import ProjectZipForm from './components/ProjectZipForm'
 import ReportDownload from './components/ReportDownload'
 import UrlCheckForm from './components/UrlCheckForm'
 import type { DockerfileAnalysisResponse } from './types/dockerfileAnalysis'
@@ -89,12 +90,12 @@ function App() {
     setProjectResult(null)
   }
 
-  async function handleProjectSubmit(uploads: ProjectUpload[], projectName: string) {
+  async function handleProjectSubmit(analyze: () => Promise<ProjectAnalysisResponse>) {
     setProjectLoading(true)
     clearProjectResult()
 
     try {
-      const response = await analyzeProjectFiles(uploads, projectName)
+      const response = await analyze()
       setProjectResult({ result: response, analyzedAt: new Date().toISOString() })
     } catch (err) {
       setProjectError(err instanceof ApiError ? err.message : 'Could not analyze the project files.')
@@ -192,7 +193,9 @@ function App() {
           </>}
         </div>
         <div role="tabpanel" id="project-panel" aria-labelledby="project-tab" hidden={activeCheck !== 'project'}>
-          <ProjectUploadForm onSubmit={handleProjectSubmit} onEdit={clearProjectResult} loading={projectLoading} />
+          <ProjectUploadForm onSubmit={(files: ProjectUpload[], name) => handleProjectSubmit(() => analyzeProjectFiles(files, name))}
+            onEdit={clearProjectResult} loading={projectLoading} />
+          <ProjectZipForm onSubmit={(file, name) => void handleProjectSubmit(() => analyzeProjectZip(file, name))} loading={projectLoading} />
           {projectError && (
             <div className="alert alert-error" role="alert">
               <strong>Project analysis failed</strong>

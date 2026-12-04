@@ -564,7 +564,7 @@ The module uses the bounded manifest parsers and supports literal numeric Maven 
 
 | Field | Type | Description |
 |---|---|---|
-| `source` | string | The input source. Currently `MULTIPART_FILES`. |
+| `source` | string | `MULTIPART_FILES` for selected files or `ZIP_ARCHIVE` for ZIP intake. |
 | `projectName` | string | The submitted or default project name. |
 | `overallStatus` | string | Aggregate status using the precedence defined in Section 3. |
 | `coverageComplete` | boolean | `true` only when every declared module was implemented and no module contains an `ERROR` or `NOT_CHECKED` finding or a file marked `PARSE_ERROR`. |
@@ -669,7 +669,7 @@ The module uses the bounded manifest parsers and supports literal numeric Maven 
     "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
     "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
     "Dependency checks evaluate uploaded direct declarations and supported lock metadata; parent POMs, external BOMs, registries, installed packages, and unsupported workspace modes are not resolved.",
-    "ZIP input and GitHub repository input are not implemented.",
+    "ZIP input reads supported files within archive limits; remote repository intake is not supported.",
     "Uploaded files are not executed or built. Opt-in advisory queries send only approved public package identities and exact versions."
   ]
 }
@@ -826,11 +826,14 @@ The website-check, Dockerfile-analysis, and project-analysis endpoints are imple
 
 **Planned, not implemented:**
 
-- A versioned `/api/v1` endpoint; the implemented endpoints are `/api/checks/website`, `/api/checks/dockerfile`, and `/api/projects/analyze/files`
-- ZIP and GitHub repository input
-- Analyzers for CI/CD beyond workflow secret rules and vulnerability feeds
-- A project upload UI in the frontend
+- A versioned `/api/v1` endpoint
+- Remote repository input
 - `.dockerignore` rule parsing and registry/signature verification
-- Broader frontend and end-to-end automated testing
+- Broader end-to-end automated testing
 
+### ZIP project intake
+
+`POST /api/projects/analyze/zip` accepts `multipart/form-data` with one `archive` ZIP part and optional `projectName`. It returns the same inventory, coverage and findings contract as file intake. The same multipart admission gate covers decoding and analyzer execution. ZIP data is read in request memory; no entries are extracted or executed.
+
+Limits are 1,000,000 compressed bytes, 240 entries including directories, 200 files, 512,000 bytes per file, 5,000,000 total expanded bytes and a 100:1 per-entry ratio. Supported entries are stored or deflated regular files with safe UTF-8 project-relative paths. Unsafe names, duplicate normalized paths, path conflicts, symbolic links, special files, recognized nested archives and corrupt input return HTTP 400. Binary entries are marked `UNSUPPORTED`. Directory paths are preserved for files and directory entries are not analyzed. Remote repository fetching is deferred.
 AWS deployment and other future work are outside the scope of this API document and remain planned.

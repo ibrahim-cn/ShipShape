@@ -52,7 +52,18 @@ export async function analyzeProjectFiles(
   }
   if (projectName) body.append('projectName', projectName)
 
-  const result = await postFormData('/api/projects/analyze/files', body)
+  return submit('/api/projects/analyze/files', body)
+}
+
+export function analyzeProjectZip(archive: File, projectName: string): Promise<ProjectAnalysisResponse> {
+  const body = new FormData()
+  body.append('archive', archive)
+  if (projectName) body.append('projectName', projectName)
+  return submit('/api/projects/analyze/zip', body)
+}
+
+async function submit(path: string, body: FormData): Promise<ProjectAnalysisResponse> {
+  const result = await postFormData(path, body)
   if (!isProjectResult(result)) {
     throw new ApiError('The backend returned an unexpected project analysis response.', 200)
   }

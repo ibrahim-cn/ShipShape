@@ -70,12 +70,20 @@ public class ProjectInputService {
                 throw new BadRequestException("Uploaded files are too large in total");
             }
 
-            DecodedContent decoded = decodeText(bytes);
-            ProjectFileType type = classify(path, decoded.textContent());
-            projectFiles.add(new ProjectFile(path, type, bytes.length, decoded.textContent(), decoded.content()));
+            projectFiles.add(projectFile(path, bytes));
         }
 
         return new ProjectContext("MULTIPART_FILES", safeProjectName, projectFiles);
+    }
+
+    ProjectContext buildArchiveContext(MultipartFile archive, String projectName) {
+        String name = normalizeProjectName(projectName);
+        return new ProjectContext("ZIP_ARCHIVE", name, ProjectArchiveReader.read(archive, this));
+    }
+
+    ProjectFile projectFile(String path, byte[] bytes) {
+        DecodedContent decoded = decodeText(bytes);
+        return new ProjectFile(path, classify(path, decoded.textContent()), bytes.length, decoded.textContent(), decoded.content());
     }
 
     private byte[] readBytes(MultipartFile file) {
@@ -169,7 +177,7 @@ public class ProjectInputService {
         return trimmed;
     }
 
-    private String normalizePath(String originalFilename) {
+    static String normalizePath(String originalFilename) {
         if (originalFilename == null || originalFilename.isBlank()) {
             throw new BadRequestException("Uploaded file name is required");
         }

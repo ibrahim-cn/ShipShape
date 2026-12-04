@@ -1,6 +1,7 @@
 package com.shipshape.backend.controller;
 
 import com.shipshape.backend.dto.ProjectAnalysisResponse;
+import com.shipshape.backend.exception.BadRequestException;
 import com.shipshape.backend.service.ProjectAnalysisService;
 import com.shipshape.backend.service.ProjectUploadLease;
 import org.springframework.http.MediaType;
@@ -29,5 +30,15 @@ public class ProjectAnalysisController {
             @RequestAttribute(ProjectUploadLease.ATTRIBUTE) ProjectUploadLease lease
     ) {
         return projectAnalysisService.analyzeFiles(files, projectName, lease);
+    }
+
+    @PostMapping(value = "/api/projects/analyze/zip", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ProjectAnalysisResponse analyzeProjectArchive(
+            @RequestPart("archive") List<MultipartFile> archives,
+            @RequestParam(value = "projectName", required = false) String projectName,
+            @RequestAttribute(ProjectUploadLease.ATTRIBUTE) ProjectUploadLease lease
+    ) {
+        if (archives.size() != 1) throw new BadRequestException("Supply exactly one ZIP archive");
+        return projectAnalysisService.analyzeArchive(archives.get(0), projectName, lease);
     }
 }

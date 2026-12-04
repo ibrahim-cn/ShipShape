@@ -5,11 +5,13 @@ Run at the repository root after both builds. Requires Python Playwright and Chr
 from contextlib import ExitStack
 import argparse
 import json
+from io import BytesIO
 from pathlib import Path
 import subprocess
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+from zipfile import ZipFile, ZIP_DEFLATED
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -107,6 +109,19 @@ def run(page, screenshot):
     expect(page.get_by_text('No matching findings.')).to_be_visible()
     page.set_viewport_size({'width': 390, 'height': 844})
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
+    archive = BytesIO()
+    with ZipFile(archive, 'w', ZIP_DEFLATED) as output:
+        for path in files:
+            output.write(path, 'fixture/' + path.name)
+    page.get_by_text('Upload a ZIP instead', exact=True).click()
+    page.locator('#project-zip').set_input_files({'name': 'fixture.zip', 'mimeType': 'application/zip', 'buffer': archive.getvalue()})
+    page.locator('#zip-name').fill('zip-smoke')
+    with page.expect_response('**/api/projects/analyze/zip') as response:
+        page.get_by_role('button', name='Analyze ZIP', exact=True).click()
+    assert response.value.status == 200 and response.value.json()['source'] == 'ZIP_ARCHIVE'
+    expect(page.locator('#project-result-heading')).to_have_text('zip-smoke')
+    expect(page.locator('[aria-label="Uploaded file inventory"]')).to_contain_text('fixture/Dockerfile')
     assert not errors, errors
 
 
@@ -128,4 +143,4 @@ if __name__ == '__main__':
             page.set_default_timeout(8_000)
             run(page, args.screenshot)
             browser.close()
-    print('Browser smoke: website validation, keyboard navigation, Dockerfile, multipart, filtering, details, and mobile layout passed.')
+    print('Browser smoke passed: website, Dockerfile, multipart and ZIP, scoring, export, filtering, keyboard details and mobile layout.')
