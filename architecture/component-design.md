@@ -157,7 +157,7 @@ Each finding includes a stable rule ID, category, name, status, severity, explan
 3. For website checks, the backend uses the URL Safety Validator before initiating website requests.
 4. If the URL is accepted, the Website Readiness Checker performs the defined checks.
 5. For standalone Dockerfile analysis, the backend sends the submitted text to the Dockerfile Rule Analyzer.
-6. For multipart project analysis, the backend validates the files with the Project Input Service and runs eight analyzers: Dockerfile, Compose, secrets, environment, ignore files, Spring Boot configuration, dependencies, and health/reliability.
+6. For file or ZIP analysis, Project Input Service validates inputs and the isolated project pipeline runs the ten registered analyzers. CI/CD and opt-in dependency advisories use the same result and coverage contract as the original modules.
 7. The Result Formatter organizes the findings into a consistent response.
 8. The frontend displays the results to the user.
 

@@ -1,8 +1,8 @@
 # ShipShape — Pre-Deployment Readiness Checker
 
-ShipShape is a local web application that checks public website responses and analyzes selected project files before deployment. It reports findings with explanations, suggested actions, and explicit coverage gaps. The [published Week 7 baseline](https://github.com/ibrahim-cn/ShipShape/commit/16a3069a348d74349304d41c0d4f4d36efec8280) is the verified application described here.
+ShipShape is a software engineering graduation project that checks public website responses and analyzes project configuration before deployment. It reports evidence, recommendations and coverage gaps in one dashboard. It runs locally from source or from the verified Docker Compose build.
 
-[Quick start](#run-locally) · [Usage examples](#usage-examples) · [Architecture](#architecture) · [Verification and report](evidence/week-08/README.md)
+[Quick start](#run-locally) · [Demo and presentation](docs/portfolio-demo.md) · [Architecture](#architecture) · [Verification](evidence/final-system/) · [AWS packet](docs/aws-deployment.md)
 
 ## Problem and objectives
 
@@ -14,7 +14,7 @@ Basic deployment checks are easy to overlook when website behavior, container de
 |---|---|
 | **Website Check** | Reachability, upstream HTTP status, elapsed time across redirects, final HTTPS use, and basic checks for HSTS, Content Security Policy, and X-Content-Type-Options. |
 | **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Bounded parsing handles variable references, heredocs, COPY/ADD operand forms, continuations, and broad permission patterns; unsupported or skipped syntax is reported explicitly. |
-| **Project Analysis** | Select files and edit their project-relative paths. Static modules include Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, and CI/CD pipelines. Optional OSV advisory queries cover explicitly approved public packages. |
+| **Project Analysis** | Select files with project-relative paths or upload a bounded ZIP. Ten modules cover Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, CI/CD and opt-in OSV lookups for approved public packages. |
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
 
@@ -24,7 +24,18 @@ Download a versioned JSON report from any completed analysis. The browser export
 
 ## Architecture
 
-The React client sends relative `/api` requests to the Vite development proxy on port 5173. The proxy forwards them to Spring Boot with embedded Tomcat on port 8080. The website service validates destinations before outbound requests and revalidates redirects. The project endpoint validates uploads, builds a request-scoped context, and runs the shared static analyzers. Responses return to the browser as JSON.
+```mermaid
+flowchart LR
+  UI[React dashboard] -->|Same-origin API| Proxy[Vite in development / Nginx in Compose]
+  Proxy --> API[Spring Boot]
+  API --> Website[Bounded website checks]
+  Website -->|Validated, pinned public IP| Web[Public website]
+  API --> Intake[Shared upload admission and limits]
+  Intake --> Workers[Isolated project analyzers]
+  Workers --> Report[Findings and coverage JSON]
+```
+
+Website checks revalidate each redirect, pin the connection to a vetted address and verify the original TLS hostname. Project intake shares bounded parsing and worker deadlines across files and ZIP. The response separates check status from coverage. OSV lookup is disabled by default and its opt-in policy is documented in the API contract.
 
 | Interface | Input |
 |---|---|
@@ -42,14 +53,14 @@ See the [API contract](api/api-design.md), [component design](architecture/compo
 |---|---|
 | Frontend | React 19, TypeScript 5.9, Vite 8, npm with a committed lockfile |
 | Backend | Java 17, Spring Boot 4.1.2, Spring MVC/Tomcat, Maven |
-| Verification | JUnit/Spring test suite, Playwright with Chrome for the recorded browser checks |
+| Delivery and verification | Docker Compose, Nginx, GitHub Actions, JUnit, Node tests, and Playwright |
 
 ## Run locally
 
 ### Prerequisites
 
 - JDK 17 (`JAVA_HOME` set to that JDK) and Maven 3.9+.
-- Node.js 20.19 or later on the 20.x line, or 22.12 or later, with npm.
+- Node.js 24 with npm (the version used by CI).
 - A browser, `curl` for the health check, free ports **8080** and **5173**, and writable temporary storage. The first build needs Maven and npm registry access or populated caches. Live Website Check needs network access to the submitted public site.
 
 ### Start the application
@@ -126,9 +137,9 @@ Blank or oversized Dockerfiles are reported as `DOCKERFILE.EMPTY` or `DOCKERFILE
 
 *Website Check: one recorded response from `example.com`.*
 
-![Corrected project result showing overall WARNING and separate module coverage](evidence/week-07/project-corrected.png)
+![Current project dashboard showing module coverage and expandable findings](evidence/final-system/dashboard.png)
 
-*Project Analysis: the corrected mixed fixture still has warnings and incomplete coverage.*
+*Current dashboard: the corrected fixture has separate finding status and coverage indicators.*
 
 [Project input validation](evidence/week-07/upload-validation.png) · [Risky fixture result](evidence/week-07/project-risky.png) · [Dockerfile result](evidence/week-07/dockerfile.png) · [Figure captions](evidence/week-08/screenshots.md)
 
@@ -138,10 +149,10 @@ From the repository root:
 
 ```sh
 (cd backend && mvn clean verify)
-(cd frontend && npm ci && npm run build)
+(cd frontend && npm ci && npm test && npm run build)
 ```
 
-The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **335 passing backend tests**, **8 passing Chrome scenarios**, **7 passing multipart boundary checks**, and **6 passing reproducibility checks**. The clean source snapshot used empty dependency caches on an existing macOS host. The [browser harness](evidence/week-07/verify.py) documents the fixtures and assertions; replay it in a separate copy to preserve the checked-in captures. See the [requirement traceability matrix](evidence/week-08/requirements-traceability.md) for the original acceptance criteria and gaps.
+The [final validation record](evidence/final-system/) contains **563 passing Java 17 tests across 48 suites**, **nine frontend tests**, a packaged JAR, a production bundle, and real Compose/API and browser checks. Reproduce the browser workflow with `python3 frontend/tests/smoke.py` after both builds and installing Playwright Chromium. See the [hosted CI evidence](evidence/github-actions/) and [original requirement traceability](evidence/week-08/requirements-traceability.md).
 
 ## Repository structure
 
@@ -150,7 +161,8 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 | [`frontend/`](frontend/) | React interface, API clients, and dev-server proxy. |
 | [`backend/`](backend/) | Spring Boot API, analyzers, tests, and synthetic fixtures. |
 | [`api/`](api/) · [`architecture/`](architecture/) | Current API and component design, plus the historical Week 3 diagram and AWS plan. |
-| [`docs/`](docs/) | Earlier project progress notes. |
+| [`docs/`](docs/) | Development checkpoint, scoring, deployment preparation and demonstration. |
+| [`deployment/`](deployment/) | Container and system verification tools and the approval-gated AWS template. |
 | [`evidence/week-07/`](evidence/week-07/) | Baseline builds, browser replay, and original screenshots. |
 | [`evidence/week-08/`](evidence/week-08/) | Report material, traceability, diagram guide, screenshot captions, and Week 9 demo plan. |
 
@@ -162,7 +174,7 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 
 ## Future improvements
 
-Verify connection-stage protection and timeout handling under controlled conditions, measure performance under representative load, and extend static coverage where useful. Evaluate hosting, upload limits, observability, and costs separately before claiming AWS deployment. See the [implementation results](evidence/week-08/implementation-results.md) and [demonstration plan](evidence/week-08/week-09-demo-plan.md).
+Next steps are approved cloud deployment and verification of the host egress policy, TLS and bounded load on the selected instance. Remote repository intake and PDF reports are deferred. Private or unresolved dependency versions remain unchecked; deeper resolved-dependency coverage would require a separate design.
 
 ## Author and references
 

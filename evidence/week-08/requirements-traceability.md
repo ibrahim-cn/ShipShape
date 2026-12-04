@@ -1,4 +1,4 @@
-# Requirement traceability — Week 7 baseline
+# Requirement traceability — academic baseline and final release
 
 The IDs below come from the [Week 2/Week 3 report excerpts](../week-06/requirement-excerpts.txt) checked into Week 6 evidence. The report PDFs themselves are not tracked. Evidence from Week 6 is identified as historical; it is not a new measurement in Week 8.
 
@@ -17,3 +17,19 @@ The IDs below come from the [Week 2/Week 3 report excerpts](../week-06/requireme
 | NFR-03 | Handle unreachable URLs, timeouts, and invalid responses gracefully. | `WebsiteCheckService` and `GlobalExceptionHandler` return structured errors; the browser displays an informative result or alert. | [Week 6 reliability evidence](../week-06/requirements-traceability.md#nfr-03-limitations): DNS failure and upstream error statuses handled, health stayed up, and `connectionTimeout` mocked the Java HTTP client. Controlled live timeout and malformed upstream response were not demonstrated. Week 7's intercepted errors were project UI tests, not upstream website tests. | **PARTIAL** |
 
 **Summary:** All six FRs and the scoped NFR-01 pass; NFR-02 and NFR-03 are partial. The eight-module project pipeline and reproducibility checks are documented additions, without new FR or NFR identifiers.
+
+## Final release update
+
+The table above preserves the historical Week 7 interpretation. The original requirement IDs and acceptance scope are unchanged. New release evidence is linked below; the earlier observations are not presented as current measurements.
+
+| Original ID | Current implementation and evidence | Verdict |
+|---|---|---|
+| FR-01 | Website result still separates reachability and upstream status; deterministic upstream checks run in the [backend suite](../final-regression/). | **PASS** |
+| FR-02 | Monotonic deadline and redirect-flow timing are covered by the website tests; the UI displays the measured result. | **PASS** |
+| FR-03 | Submitted and final schemes are exposed; both redirect directions remain tested. | **PASS** |
+| FR-04 | HSTS, CSP and X-Content-Type-Options checks remain bounded and deterministic. | **PASS** |
+| FR-05 | The [final browser smoke](../../frontend/tests/smoke.py) covers standalone analysis, selected Dockerfiles and ZIP intake through the static API. | **PASS** |
+| FR-06 | The [final dashboard](../final-system/dashboard.png) displays outcomes, incomplete coverage, and findings with recommendations. | **PASS** |
+| NFR-01 | Historical normal-network observations and current controlled deadline regressions support the prescribed single-request scope; no production load claim. | **PASS** (scoped) |
+| NFR-02 | Per-hop DNS validation, pinned TCP destination and TLS validation are verified in [controlled tests](../final-regression/). The hosted network and planned AWS egress policy are not verified on a deployment. | **PARTIAL** |
+| NFR-03 | Caller deadlines, malformed replies, bounded admission, isolation and graceful shutdown are demonstrated in [consolidated and system checks](../final-system/). Production timeout and capacity behavior are unverified. | **PARTIAL** |
