@@ -477,8 +477,54 @@ textarea {
 }
 
 .project-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   margin-top: 14px;
 }
+
+.project-modules .header-row { flex-wrap: wrap; }
+
+.finding-totals dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.finding-totals dl div {
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .8rem;
+}
+
+.finding-totals dd { margin: 0; font-weight: 700; }
+
+.finding-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.finding-filters label { min-width: 0; font-size: .88rem; font-weight: 600; }
+.finding-filters input, .finding-filters select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.finding-item summary { cursor: pointer; line-height: 1.8; }
+.finding-item details[open] summary { margin-bottom: 8px; }
+.finding-item summary:focus-visible, .finding-filters :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.finding-pages { gap: 8px; }
 
 .header-row {
   display: flex;

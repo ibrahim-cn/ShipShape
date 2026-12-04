@@ -158,6 +158,7 @@ function App() {
         <div role="tabpanel" id="website-panel" aria-labelledby="website-tab" hidden={activeCheck !== 'website'}>
           {activeCheck === 'website' && <>
             <UrlCheckForm onSubmit={handleWebsiteSubmit} loading={websiteLoading} />
+            {websiteLoading && <p className="field-hint" role="status">Checking website…</p>}
 
             {websiteError && (
               <div className="alert alert-error" role="alert">
@@ -175,6 +176,7 @@ function App() {
               onSubmit={handleDockerfileSubmit}
               loading={dockerfileLoading}
             />
+            {dockerfileLoading && <p className="field-hint" role="status">Analyzing Dockerfile…</p>}
 
             {dockerfileError && (
               <div className="alert alert-error" role="alert">

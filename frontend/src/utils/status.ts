@@ -1,10 +1,11 @@
-export type ReadinessStatus = 'PASS' | 'WARNING' | 'FAIL' | 'UNKNOWN'
+export type ReadinessStatus = 'PASS' | 'WARNING' | 'FAIL' | 'NOT_CHECKED' | 'NOT_APPLICABLE' | 'ERROR' | 'UNKNOWN'
 export type StatusTone = 'success' | 'warning' | 'failure' | 'neutral'
 
 export function normalizeStatus(status: string | null | undefined): ReadinessStatus {
   const normalized = status?.trim().toUpperCase()
 
-  if (normalized === 'PASS' || normalized === 'WARNING' || normalized === 'FAIL') {
+  if (normalized === 'PASS' || normalized === 'WARNING' || normalized === 'FAIL'
+    || normalized === 'NOT_CHECKED' || normalized === 'NOT_APPLICABLE' || normalized === 'ERROR') {
     return normalized
   }
 
@@ -20,7 +21,7 @@ export function getStatusTone(status: ReadinessStatus): StatusTone {
     return 'warning'
   }
 
-  if (status === 'FAIL') {
+  if (status === 'FAIL' || status === 'ERROR') {
     return 'failure'
   }
 

@@ -18,6 +18,8 @@ Basic deployment checks are easy to overlook when website behavior, container de
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
 
+Use the project finding search and filters to narrow by status, severity or module. Expand a finding for its context and suggested action. Result counts and incomplete module indicators describe the entire analysis, even while findings are filtered.
+
 ## Architecture
 
 The React client sends relative `/api` requests to the Vite development proxy on port 5173. The proxy forwards them to Spring Boot with embedded Tomcat on port 8080. The website service validates destinations before outbound requests and revalidates redirects. The project endpoint validates uploads, builds a request-scoped context, and runs the shared static analyzers. Responses return to the browser as JSON.

@@ -30,6 +30,9 @@ function DockerfileResult({ result }: DockerfileResultProps) {
     PASS: 0,
     WARNING: 0,
     FAIL: 0,
+    ERROR: 0,
+    NOT_CHECKED: 0,
+    NOT_APPLICABLE: 0,
     UNKNOWN: 0,
   }
 
