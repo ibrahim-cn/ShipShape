@@ -8,10 +8,12 @@ import DockerfileCheckForm from './components/DockerfileCheckForm'
 import DockerfileResult from './components/DockerfileResult'
 import ProjectAnalysisResult from './components/ProjectAnalysisResult'
 import ProjectUploadForm from './components/ProjectUploadForm'
+import ReportDownload from './components/ReportDownload'
 import UrlCheckForm from './components/UrlCheckForm'
 import type { DockerfileAnalysisResponse } from './types/dockerfileAnalysis'
 import type { ProjectAnalysisResponse, ProjectUpload } from './types/projectAnalysis'
 import type { WebsiteCheckResponse } from './types/websiteCheck'
+import type { ResultSnapshot } from './utils/reportExport'
 
 const CHECKS = [
   {
@@ -32,13 +34,13 @@ type CheckMode = (typeof CHECKS)[number]['id']
 
 function App() {
   const [activeCheck, setActiveCheck] = useState<CheckMode>('website')
-  const [websiteResult, setWebsiteResult] = useState<WebsiteCheckResponse | null>(null)
+  const [websiteResult, setWebsiteResult] = useState<ResultSnapshot<WebsiteCheckResponse> | null>(null)
   const [websiteError, setWebsiteError] = useState<string | null>(null)
   const [websiteLoading, setWebsiteLoading] = useState(false)
-  const [dockerfileResult, setDockerfileResult] = useState<DockerfileAnalysisResponse | null>(null)
+  const [dockerfileResult, setDockerfileResult] = useState<ResultSnapshot<DockerfileAnalysisResponse> | null>(null)
   const [dockerfileError, setDockerfileError] = useState<string | null>(null)
   const [dockerfileLoading, setDockerfileLoading] = useState(false)
-  const [projectResult, setProjectResult] = useState<ProjectAnalysisResponse | null>(null)
+  const [projectResult, setProjectResult] = useState<ResultSnapshot<ProjectAnalysisResponse> | null>(null)
   const [projectError, setProjectError] = useState<string | null>(null)
   const [projectLoading, setProjectLoading] = useState(false)
   const activeIndex = CHECKS.findIndex(({ id }) => id === activeCheck)
@@ -51,7 +53,7 @@ function App() {
 
     try {
       const response = await checkWebsite(url)
-      setWebsiteResult(response)
+      setWebsiteResult({ result: response, analyzedAt: new Date().toISOString() })
     } catch (err) {
       setWebsiteError(
         err instanceof ApiError
@@ -70,7 +72,7 @@ function App() {
 
     try {
       const response = await analyzeDockerfile(content)
-      setDockerfileResult(response)
+      setDockerfileResult({ result: response, analyzedAt: new Date().toISOString() })
     } catch (err) {
       setDockerfileError(
         err instanceof ApiError
@@ -92,7 +94,8 @@ function App() {
     clearProjectResult()
 
     try {
-      setProjectResult(await analyzeProjectFiles(uploads, projectName))
+      const response = await analyzeProjectFiles(uploads, projectName)
+      setProjectResult({ result: response, analyzedAt: new Date().toISOString() })
     } catch (err) {
       setProjectError(err instanceof ApiError ? err.message : 'Could not analyze the project files.')
     } finally {
@@ -167,7 +170,7 @@ function App() {
               </div>
             )}
 
-            {websiteResult && <CheckResult result={websiteResult} />}
+            {websiteResult && <><ReportDownload source={{ type: 'website', ...websiteResult }} /><CheckResult result={websiteResult.result} /></>}
           </>}
         </div>
         <div role="tabpanel" id="dockerfile-panel" aria-labelledby="dockerfile-tab" hidden={activeCheck !== 'dockerfile'}>
@@ -185,7 +188,7 @@ function App() {
               </div>
             )}
 
-            {dockerfileResult && <DockerfileResult result={dockerfileResult} />}
+            {dockerfileResult && <><ReportDownload source={{ type: 'dockerfile', ...dockerfileResult }} /><DockerfileResult result={dockerfileResult.result} /></>}
           </>}
         </div>
         <div role="tabpanel" id="project-panel" aria-labelledby="project-tab" hidden={activeCheck !== 'project'}>
@@ -196,7 +199,7 @@ function App() {
               <span>{projectError}</span>
             </div>
           )}
-          {projectResult && <ProjectAnalysisResult result={projectResult} />}
+          {projectResult && <><ReportDownload source={{ type: 'project', ...projectResult }} /><ProjectAnalysisResult result={projectResult.result} /></>}
         </div>
       </main>
 

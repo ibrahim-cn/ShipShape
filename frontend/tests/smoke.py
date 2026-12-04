@@ -4,6 +4,7 @@ Run at the repository root after both builds. Requires Python Playwright and Chr
 """
 from contextlib import ExitStack
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import time
@@ -74,6 +75,14 @@ def run(page, screenshot):
     score_section = page.get_by_role('region', name='Readiness Score')
     expect(score_section).to_contain_text('Provisional')
     expect(score_section).to_contain_text('Module coverage')
+    with page.expect_download() as download:
+        page.get_by_role('button', name='Download JSON report').click()
+    exported = json.loads(download.value.path().read_text())
+    assert download.value.suggested_filename == 'shipshape-project-report.json'
+    assert exported['analysisType'] == 'project' and exported['schemaVersion'] == 1
+    assert exported['overallStatus'] == report['overallStatus'] and exported['coverage']['complete'] is False
+    assert exported['readiness']['state'] == 'provisional' and len(exported['inventory']) == 3
+    assert len(exported['findings']) == len(report['findings'])
     expect(page.locator('[aria-label="Counts by status"] dt')).to_have_count(6)
     expect(page.get_by_role('button', name='Next', exact=True)).to_be_visible()
     page.get_by_role('button', name='Next', exact=True).click()

@@ -20,6 +20,8 @@ Project results show the overall status, per-module summaries, file inventory, f
 
 Use the project finding search and filters to narrow by status, severity or module. Expand a finding for its context and suggested action. Result counts and incomplete module indicators describe the entire analysis, even while findings are filtered.
 
+Download a versioned JSON report from any completed analysis. The browser exports the displayed result without re-running the check, with a 4 MiB limit. Project reports include the [readiness score and coverage](docs/readiness-scoring.md); website exports omit URLs and header values. File paths and sanitized recommendations are included, so review a report before sharing it. PDF export is deferred.
+
 ## Architecture
 
 The React client sends relative `/api` requests to the Vite development proxy on port 5173. The proxy forwards them to Spring Boot with embedded Tomcat on port 8080. The website service validates destinations before outbound requests and revalidates redirects. The project endpoint validates uploads, builds a request-scoped context, and runs the shared static analyzers. Responses return to the browser as JSON.
