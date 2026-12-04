@@ -1,0 +1,136 @@
+{
+  "api": {
+    "risky-pipeline": {
+      "http": 200,
+      "module": {
+        "module": "CI_CD",
+        "status": "FAIL",
+        "findingCount": 10
+      },
+      "modules": 10,
+      "findings": [
+        [
+          "CICD-001",
+          "NOT_CHECKED"
+        ],
+        [
+          "CICD-002",
+          "WARNING"
+        ],
+        [
+          "CICD-003",
+          "WARNING"
+        ],
+        [
+          "CICD-004",
+          "WARNING"
+        ],
+        [
+          "CICD-005",
+          "FAIL"
+        ],
+        [
+          "CICD-006",
+          "WARNING"
+        ],
+        [
+          "CICD-007",
+          "WARNING"
+        ],
+        [
+          "CICD-008",
+          "NOT_CHECKED"
+        ],
+        [
+          "CICD-009",
+          "WARNING"
+        ],
+        [
+          "CICD.INPUT",
+          "NOT_CHECKED"
+        ]
+      ],
+      "inventory": {
+        ".github/workflows/release.yaml": "ANALYZED"
+      },
+      "incomplete": true
+    },
+    "corrected-pipeline": {
+      "http": 200,
+      "module": {
+        "module": "CI_CD",
+        "status": "NOT_CHECKED",
+        "findingCount": 19
+      },
+      "modules": 10,
+      "findings": [
+        [
+          "CICD-001",
+          "PASS"
+        ],
+        [
+          "CICD-002",
+          "NOT_CHECKED"
+        ],
+        [
+          "CICD-002",
+          "PASS"
+        ],
+        [
+          "CICD-003",
+          "PASS"
+        ],
+        [
+          "CICD-004",
+          "NOT_CHECKED"
+        ],
+        [
+          "CICD-004",
+          "PASS"
+        ],
+        [
+          "CICD-005",
+          "PASS"
+        ],
+        [
+          "CICD-006",
+          "PASS"
+        ],
+        [
+          "CICD-007",
+          "PASS"
+        ],
+        [
+          "CICD-008",
+          "PASS"
+        ],
+        [
+          "CICD-009",
+          "NOT_CHECKED"
+        ],
+        [
+          "CICD.INPUT",
+          "NOT_CHECKED"
+        ]
+      ],
+      "inventory": {
+        ".github/workflows/release.yml": "ANALYZED",
+        ".gitlab-ci.yml": "ANALYZED"
+      },
+      "incomplete": true
+    }
+  },
+  "browser": {
+    "risky-pipeline": {
+      "http": 200,
+      "module_status": "FAIL",
+      "inventory_rows": 1
+    },
+    "corrected-pipeline": {
+      "http": 200,
+      "module_status": "NOT_CHECKED",
+      "inventory_rows": 2
+    }
+  },
+  "browser_errors": []
+}

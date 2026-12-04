@@ -1,0 +1,14 @@
+stages: [verify, deploy]
+default:
+  timeout: 10 minutes
+verify:
+  stage: verify
+  script:
+    - npm run build
+    - npm test
+release:
+  stage: deploy
+  needs: [verify]
+  environment: production
+  when: manual
+  script: printf 'Synthetic release step\n'

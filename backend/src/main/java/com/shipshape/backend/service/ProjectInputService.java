@@ -129,7 +129,7 @@ public class ProjectInputService {
                 || "go.mod".equals(fileName) || "cargo.toml".equals(fileName)) {
             return ProjectFileType.PACKAGE_MANIFEST;
         }
-        if (normalized.contains(".github/workflows/") || "jenkinsfile".equals(fileName)
+        if (PipelineProjectAnalyzer.isPipelinePath(path) || normalized.contains(".github/workflows/") || "jenkinsfile".equals(fileName)
                 || fileName.startsWith("azure-pipelines")) {
             return ProjectFileType.CI_CONFIG;
         }

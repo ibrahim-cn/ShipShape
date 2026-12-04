@@ -534,6 +534,24 @@ Spring checks and `SPRING_CONFIG` use the same resolver. Within each directory `
 | `RELIABILITY-002` dependencies | Compose `service_healthy` target state matching | `riskyFixtureReportsHealthReliabilityWarningsWithoutClaimingRuntimeHealth` | Risky and corrected Compose fixtures | External target services cannot be resolved. |
 | `RELIABILITY-003` limits | CPU, memory, and PID limit validation | `correctedFixturePassesAllSevenRulesAcrossSpringComposeAndDockerfile` | Risky and corrected Compose fixtures | Limits are not enforced or consumed at runtime. |
 
+### CI/CD pipeline analysis (`CI_CD`)
+
+Upload `.github/workflows/<name>.yml` or `.yaml`, or `.gitlab-ci.yml` at the root of an uploaded repository path. These files are classified as `CI_CONFIG`. Jenkins, Azure Pipelines, unsupported encodings, missing files, unchecked templates, and external includes produce explicit coverage findings. A parse rejection is reflected in inventory; limits leave the module incomplete. No workflow, expression, command, or action is executed or fetched.
+
+| Rule | Supported static decision |
+|---|---|
+| `CICD-001` | Requires recognizable literal build and test commands, not just job names. Supports common Maven, Gradle, npm/pnpm/yarn, Docker build, and pytest forms. |
+| `CICD-002` | GitHub workflow/job token scope: `write-all` or at least three explicitly writable scopes warns. Inferred or external permissions remain unchecked. |
+| `CICD-003` | GitHub remote `uses` should pin a full commit SHA or an image digest. Local and dynamic references are unresolved; pinned reusable workflows are not inspected. |
+| `CICD-004` | Flags GitHub `pull_request_target` and `workflow_run` for review; GitLab protected variables and merge request trust are external. |
+| `CICD-005` | Reuses the bounded static credential detector. Values and sensitive expressions are withheld. |
+| `CICD-006` | Flags direct supported untrusted GitHub contexts in script interpolation and GitLab merge request variables used with recognized interpreter forms. Does not analyze shell execution. |
+| `CICD-007` | Looks for explicit bounded GitHub job minutes (1–360) or a supported literal GitLab job/default duration. |
+| `CICD-008` | Deployment validation checks earlier commands in the same job and explicit, acyclic `needs` links to identifiable validation. Stage scheduling, arbitrary scripts, and dynamic conditions are not inferred. |
+| `CICD-009` | Recognizes a named environment with a workflow-dispatch-only GitHub trigger or a GitLab manual job. This does not verify branch protection, repository settings, or approvals. |
+
+Limits: 16 files, 100,000 characters per file and 400,000 per project, one YAML document, nesting 16, aliases disabled, 4,000 YAML nodes, 40 jobs per file, 60 steps per job, and 180 findings. `CICD.INPUT`, `CICD.PARSE_ERROR`, and `CICD.LIMIT` signal incomplete analysis. Rules report one decisive example per file and use fixed explanations and masked evidence.
+
 **Response Fields:**
 
 | Field | Type | Description |

@@ -1,0 +1,18 @@
+name: Synthetic reviewed pipeline
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: example/example-action@0123456789abcdef0123456789abcdef01234567
+      - run: mvn -B clean verify
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [verify]
+    environment: production
+    steps:
+      - run: printf '%s\n' 'Synthetic release step'

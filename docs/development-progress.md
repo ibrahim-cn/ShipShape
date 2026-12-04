@@ -1,18 +1,17 @@
 # ShipShape development checkpoint
 
-- **Current phase:** 2 — verification passed; publication gate in progress.
-- **Active branch / worktree:** `test/final-regression` / `shipshape-final-regression`.
-- **Last verified published main at entry:** `9dbd9da80ce267208eb09855ed95b96c174c7e2f` (520 tests, 40 suites).
-- **Completed:** Hardening 01–05 are published. Phase 1 passed 520 tests. Phase 2 passed 111 focused tests and 521 tests across 41 suites in Java 17 clean verification.
-- **Acceptance:** Local deterministic coverage of all nine existing analysis modules, Hardening 01–05 controls, stable API payloads, accurate inventory and incomplete coverage, redacted findings, and verified fast-forward publication.
-- **Evidence:** [Hardening 05](../evidence/hardening-05/) and [consolidated validation](../evidence/final-regression/).
+- **Current phase:** 3 — Task 10 verified; publication gate in progress.
+- **Active branch / worktree:** `feature/task-10-cicd-pipeline-analysis` / `shipshape-task10`.
+- **Last verified published main at entry:** `3e9ca0de0b23180ad1bd1fd4845165fa7559a4df` (521 tests, 41 suites).
+- **Completed:** Hardening 01–05 and consolidated regression validation are published. Phase 2 passed 111 focused tests; feature ref `fix/final-regression` tracks the local `test/final-regression` branch.
+- **Acceptance:** Restricted GitHub/GitLab YAML, actionable findings without sensitive values, truthful coverage and inventory, runnable tests and browser upload, and fast-forward verification.
+- **Evidence:** [Consolidated validation](../evidence/final-regression/) and [Task 10](../evidence/task-10/).
 - **Limitations:** Static checks do not verify runtime behavior. NFR-02 and NFR-03 are PARTIAL. Live AWS deployment is `BLOCKED_PENDING_APPROVAL`.
 - **Unresolved blockers:** None at entry from repository, branch, or preservation checks.
-- **Next action:** Publish the consolidated regression test and evidence, verify the fast-forward, then implement Task 10.
+- **Next action:** Publish Task 10 (534 tests across 43 suites, 48 focused, two packaged API and two browser checks), verify the refs, and begin Task 11.
 
 ## Pending phases
 
-3. Task 10 — static CI/CD analysis.
 4. Task 11 — verified dependency advisory analysis.
 5. Readiness dashboard and result exploration.
 6. Explainable readiness score with separate coverage.

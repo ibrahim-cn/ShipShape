@@ -1,0 +1,12 @@
+name: Synthetic risky pipeline
+on: pull_request_target
+permissions: write-all
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_TOKEN: SyntheticPipelineLiteral987
+    steps:
+      - uses: example/example-action@v1
+      - run: printf '%s' '${{ github.event.pull_request.title }}'

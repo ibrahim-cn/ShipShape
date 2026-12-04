@@ -175,4 +175,4 @@ Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. The backend implements the shared findings model, coverage reporting, and eight project analyzers. See the [Week 7 verification](../evidence/week-07/README.md) and [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md). ZIP input, GitHub repository input, CI/CD analysis, vulnerability analysis, and AWS deployment are not implemented.
+The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. `PipelineProjectAnalyzer` registers `CI_CD` in the same isolated project pipeline. Its node-only YAML reader preserves scalar key spelling, rejects duplicate keys and aliases, and reports bounded findings and per-file coverage. See the [Task 10 evidence](../evidence/task-10/) and [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md). ZIP input, GitHub repository intake, vulnerability analysis, and AWS deployment are not implemented.
