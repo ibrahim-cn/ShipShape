@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { PROJECT_STATUSES, type ProjectAnalysisResponse, type ProjectStatus } from '../types/projectAnalysis'
 import type { StatusTone } from '../utils/status'
+import { scoreReadiness } from '../utils/readinessScore'
+import ReadinessSummary from './ReadinessSummary'
 
 const STATUS_TONE: Record<ProjectStatus, StatusTone> = {
   PASS: 'success',
@@ -22,6 +24,7 @@ function displayModules(names: string[]) {
 function ProjectAnalysisResult({ result }: { result: ProjectAnalysisResponse }) {
   const { overallStatus, coverageComplete } = result
   const tone = overallStatus === 'PASS' && !coverageComplete ? 'neutral' : STATUS_TONE[overallStatus]
+  const score = useMemo(() => scoreReadiness(result), [result])
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [severityFilter, setSeverityFilter] = useState('')
@@ -62,6 +65,8 @@ function ProjectAnalysisResult({ result }: { result: ProjectAnalysisResponse }) 
         </div>
         <div aria-label="Overall analysis status"><StatusBadge status={overallStatus} incomplete={!coverageComplete} /></div>
       </header>
+
+      <ReadinessSummary score={score} />
 
       <section className="result-section" aria-labelledby="project-coverage-heading">
         <h3 id="project-coverage-heading">Coverage and Modules</h3>
