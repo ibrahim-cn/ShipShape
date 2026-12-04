@@ -1,0 +1,25 @@
+table inet shipshape_guard {
+    set non_public_v4 {
+        type ipv4_addr
+        flags interval
+        elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8,
+                     169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24,
+                     192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24,
+                     224.0.0.0/4, 240.0.0.0/4 }
+    }
+    chain from_bridge_to_host {
+        type filter hook input priority -10; policy accept;
+        iifname "br-shipshape" ct state established,related accept
+        iifname "br-shipshape" counter drop
+    }
+    chain from_bridge_forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "br-shipshape" ct state established,related accept
+        iifname "br-shipshape" ip saddr 172.30.60.10 ip daddr 172.30.60.11 tcp dport 8080 accept
+        iifname "br-shipshape" ip saddr 172.30.60.11 ip daddr 10.77.0.2 udp dport 53 accept
+        iifname "br-shipshape" ip saddr 172.30.60.11 ip daddr 10.77.0.2 tcp dport 53 accept
+        iifname "br-shipshape" ip daddr @non_public_v4 counter drop
+        iifname "br-shipshape" ip saddr 172.30.60.11 tcp dport { 80, 443 } accept
+        iifname "br-shipshape" counter drop
+    }
+}

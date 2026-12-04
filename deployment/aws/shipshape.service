@@ -1,0 +1,17 @@
+[Unit]
+Description=ShipShape Compose demo
+Requires=docker.service shipshape-egress.service
+After=docker.service shipshape-egress.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/shipshape
+EnvironmentFile=/etc/shipshape/release.env
+ExecStart=/usr/bin/docker compose -p shipshape -f compose.yml -f deployment/aws/compose.aws.yml up -d --no-build --pull never --wait --wait-timeout 75
+ExecStop=/usr/bin/docker compose -p shipshape -f compose.yml -f deployment/aws/compose.aws.yml down
+TimeoutStartSec=90
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

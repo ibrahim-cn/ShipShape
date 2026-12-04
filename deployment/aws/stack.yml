@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ShipShape demo host; create only after the deployment approval gate.
+Parameters:
+  AmiId:
+    Type: AWS::EC2::Image::Id
+    Description: Reviewed Ubuntu 24.04 ARM64 EBS-backed AMI with /dev/sda1 root in this region.
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+  OperatorCidr:
+    Type: String
+    AllowedPattern: '([0-9]{1,3}\.){3}[0-9]{1,3}/(2[4-9]|3[0-2])'
+    Description: Authorized reviewer IPv4 CIDR, preferably a single address (/32).
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.77.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.77.0.0/26
+  Internet:
+    Type: AWS::EC2::InternetGateway
+  AttachInternet:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Internet
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachInternet
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Internet
+  AssociateSubnet:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+  HostGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Restricted ShipShape demonstration ingress
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref OperatorCidr}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref OperatorCidr}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: ACME HTTP-01 and HTTPS redirects}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: udp, FromPort: 53, ToPort: 53, CidrIp: 10.77.0.2/32}
+        - {IpProtocol: tcp, FromPort: 53, ToPort: 53, CidrIp: 10.77.0.2/32}
+  HostTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref AmiId
+        InstanceType: t4g.small
+        KeyName: !Ref KeyName
+        CreditSpecification: {CpuCredits: standard}
+        MetadataOptions: {HttpEndpoint: disabled, HttpTokens: required, HttpProtocolIpv6: disabled}
+        NetworkInterfaces:
+          - DeviceIndex: 0
+            SubnetId: !Ref Subnet
+            Groups: [!Ref HostGroup]
+            AssociatePublicIpAddress: true
+            DeleteOnTermination: true
+        BlockDeviceMappings:
+          - DeviceName: /dev/sda1
+            Ebs: {VolumeType: gp3, VolumeSize: 20, Encrypted: true, DeleteOnTermination: true}
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: [DefaultRoute, AssociateSubnet]
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref HostTemplate
+        Version: !GetAtt HostTemplate.LatestVersionNumber
+      Tags: [{Key: Name, Value: ShipShape-demo}]
+Outputs:
+  PublicIPv4:
+    Value: !GetAtt Host.PublicIp

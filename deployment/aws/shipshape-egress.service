@@ -1,0 +1,11 @@
+[Unit]
+Description=ShipShape Docker bridge egress policy
+Before=shipshape.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/shipshape/deployment/aws/shipshape-egress.nft
+
+[Install]
+WantedBy=multi-user.target
