@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 @Service
 public class SecretDetectionService {
+    private static final Pattern CHECKOUT_TOGGLE = Pattern.compile("\\h*persist-credentials\\h*:\\h*(?:false|true)\\h*(?:#.*)?");
     public static final int MAX_CONTENT_LENGTH = 512_000;
     public static final int MAX_LINES = 10_000;
     public static final int MAX_LINE_LENGTH = 2_000;
@@ -183,6 +184,11 @@ public class SecretDetectionService {
             for (Assignment assignment : assignments(line, type)) {
                 String key = assignment.key();
                 String value = assignment.value();
+                // A GitHub Actions checkout boolean controls persistence; it is not the credential itself.
+                if (type == ProjectFileType.CI_CONFIG && ("/" + path).contains("/.github/workflows/")
+                        && "persist-credentials".equals(key) && CHECKOUT_TOGGLE.matcher(line).matches()) {
+                    continue;
+                }
                 if (value.isEmpty()) {
                     continue;
                 }

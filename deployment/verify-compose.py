@@ -12,6 +12,7 @@ def main():
     parser.add_argument('--docker', default='docker')
     parser.add_argument('--project', required=True)
     parser.add_argument('--port', type=int, default=4173)
+    parser.add_argument('--workflow', action='store_true', help='Include and check this repository’s CI workflow')
     args = parser.parse_args()
 
     def docker(*command):
@@ -49,7 +50,10 @@ def main():
 
     boundary = 'shipshape-compose-local-verification'
     payload = bytearray()
-    for name in ('compose.yml', 'backend/Dockerfile', 'frontend/Dockerfile', 'backend/.dockerignore', 'frontend/.dockerignore'):
+    files = ['compose.yml', 'backend/Dockerfile', 'frontend/Dockerfile', 'backend/.dockerignore', 'frontend/.dockerignore']
+    if args.workflow:
+        files.append('.github/workflows/verify.yml')
+    for name in files:
         payload.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{name}"\r\n'
                        'Content-Type: text/plain\r\n\r\n'.encode())
         payload.extend(Path(name).read_bytes() + b'\r\n')
@@ -60,7 +64,10 @@ def main():
     with client.open(request, timeout=15) as response:
         report = json.load(response)
     project_ms = round((time.monotonic() - start) * 1000, 1)
-    assert len(report['inventory']) == 5 and not any(f['status'] == 'ERROR' for f in report['findings'])
+    assert len(report['inventory']) == len(files) and not any(f['status'] == 'ERROR' for f in report['findings'])
+    if args.workflow:
+        checked = {f['ruleId']: f['status'] for f in report['findings'] if f['filePath'] == '.github/workflows/verify.yml'}
+        assert all(checked.get(rule) == 'PASS' for rule in ('CICD-001', 'CICD-002', 'CICD-003', 'CICD-004', 'CICD-005', 'CICD-007')), checked
     samples = [json.loads(line) for line in docker('stats', '--no-stream', '--format', '{{json .}}', *ids).splitlines()]
     summary = {'services': services, 'health_ms': health_ms, 'self_analysis_ms': project_ms,
                'self_analysis_status': report['overallStatus'], 'coverage_complete': report['coverageComplete'],

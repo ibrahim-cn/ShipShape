@@ -34,6 +34,16 @@ class SecretDetectionServiceTest {
     private final SecretDetectionService service = new SecretDetectionService();
 
     @Test
+    void treatsCheckoutPersistenceAsABooleanWithoutIgnoringCredentialAssignments() {
+        var result = service.scan(".github/workflows/verify.yml", ProjectFileType.CI_CONFIG, """
+                  persist-credentials: false
+                  persist-credentials: SyntheticLiteralCredential123
+                  DB_PASSWORD: false
+                """);
+        assertEquals(List.of(2, 3), result.findings().stream().map(Finding::getLineNumber).toList());
+    }
+
+    @Test
     void detectsAllEightPrimaryRulesWithReliableLineNumbers() {
         String config = """
                 db.password=SyntheticDbPassword!23

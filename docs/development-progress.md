@@ -1,18 +1,17 @@
 # ShipShape development checkpoint
 
-- **Current phase:** 9 — Compose packaging verified; publication gate.
-- **Active branch / worktree:** `feature/containerized-deployment` / `shipshape-containers`.
-- **Last verified published main at entry:** `ddce8cd165309ad12a4403c50487515126cf6ebd` (562 tests, 48 suites).
-- **Completed:** Phases 1–8 are published; bounded ZIP passed 45 focused checks and production browser smoke.
-- **Acceptance:** Build both trusted pinned images; verify non-root containers, limits, private backend, same-origin health and browser workflows.
-- **Evidence:** [ZIP verification](../evidence/project-intake/) and [container verification](../evidence/containerization/).
+- **Current phase:** 10 — local CI checks passed; hosted verification gate.
+- **Active branch / worktree:** `feature/github-actions-ci` / `shipshape-ci`.
+- **Last verified published main at entry:** `c573b1d3c0552210dc6e6f1ff0bfacf90a74574f` (562 tests, 48 suites).
+- **Completed:** Phases 1–9 are published; Compose builds and browser verification passed locally.
+- **Acceptance:** Read-only pinned workflow, test/build/browser gates and reviewed artifacts. Validate via local self-scan and actual GitHub Actions results when available.
+- **Evidence:** [Containerization](../evidence/containerization/) and [CI](../evidence/github-actions/).
 - **Limitations:** Static checks do not verify runtime behavior. NFR-02 and NFR-03 are PARTIAL. Live AWS deployment is `BLOCKED_PENDING_APPROVAL`.
 - **Unresolved blockers:** None at entry from repository, branch, or preservation checks.
-- **Next action:** Publish both verified images' build definitions and Compose evidence; then add GitHub Actions. PDF and remote GitHub intake are deferred.
+- **Next action:** Verify the feature branch's hosted run, then fast-forward main and prepare AWS deployment without provisioning it.
 
 ## Pending phases
 
-10. GitHub Actions verification.
 11. AWS deployment preparation and approval packet.
 12. Final system validation.
 13. Documentation and academic portfolio.

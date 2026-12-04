@@ -1,0 +1,5 @@
+# Build and verification workflow
+
+[`Verify ShipShape`](../../.github/workflows/verify.yml) runs on pull requests to `main` and pushes to `main` and its initial verification branch. It uses read-only contents permissions, pinned official actions, a 15-minute job limit, lockfile-based caching, and no deploy secrets. The workflow builds and tests the backend and frontend, builds and smoke-tests the two containers, and uploads only the JAR and frontend bundle on push. It does not publish container images.
+
+Local verification: Java 17 clean verify **563 tests across 48 suites**, zero failures/errors/skips, plus the production browser smoke on Compose. ShipShape's self-scan checked recognized build/test commands, permissions, pinned actions, trigger policy, credential patterns and timeouts. It exposed a false credential finding for checkout's literal `persist-credentials: false`; the corrected scanner and regression preserve detection of non-boolean credential-like values. Unsupported workflow behavior remains `NOT_CHECKED`.
