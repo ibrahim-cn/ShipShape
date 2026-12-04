@@ -92,13 +92,16 @@ final class PinnedWebsiteHttpTransport implements WebsiteHttpTransport {
         });
     }
 
-    OsvAdvisoryClient.WireResult queryOsv(InetAddress validatedAddress, byte[] payload, WebsiteCheckDeadline deadline)
-            throws IOException {
+    OsvAdvisoryClient.WireResult queryOsv(InetAddress validatedAddress, byte[] payload, Duration timeout,
+                                          WebsiteCheckDeadline deadline) throws IOException {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("OSV timeout must be positive");
+        }
         URI endpoint = OsvAdvisoryClient.ENDPOINT;
         var request = new HttpPost(endpoint);
         request.setEntity(new ByteArrayEntity(payload, ContentType.APPLICATION_JSON));
         request.setHeader("Accept", "application/json");
-        return exchange(endpoint, validatedAddress, Duration.ofMillis(800), deadline, request, response -> {
+        return exchange(endpoint, validatedAddress, timeout, deadline, request, response -> {
             int status = response.getCode();
             if (status != 200) return new OsvAdvisoryClient.WireResult(status, new byte[0]);
             var entity = response.getEntity();
