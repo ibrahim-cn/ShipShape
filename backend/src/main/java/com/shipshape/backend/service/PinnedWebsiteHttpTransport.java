@@ -2,6 +2,8 @@ package com.shipshape.backend.service;
 
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.config.TlsConfig;
@@ -15,9 +17,11 @@ import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
 import org.apache.hc.client5.http.ssl.HostnameVerificationPolicy;
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http.config.RegistryBuilder;
 import org.apache.hc.core5.http.io.SocketConfig;
+import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.io.CloseMode;
 import org.apache.hc.core5.ssl.SSLContexts;
 import org.apache.hc.core5.util.Timeout;
@@ -77,6 +81,39 @@ final class PinnedWebsiteHttpTransport implements WebsiteHttpTransport {
 
     @Override
     public Response get(URI uri, InetAddress validatedAddress, Duration timeout, WebsiteCheckDeadline deadline) throws IOException {
+        return exchange(uri, validatedAddress, timeout, deadline, new HttpGet(uri), response -> {
+            Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (String name : CHECKED_HEADERS) {
+                for (var header : response.getHeaders(name)) {
+                    headers.computeIfAbsent(name, key -> new ArrayList<>()).add(header.getValue());
+                }
+            }
+            return new Response(response.getCode(), HttpHeaders.of(headers, (name, value) -> true));
+        });
+    }
+
+    OsvAdvisoryClient.WireResult queryOsv(InetAddress validatedAddress, byte[] payload, WebsiteCheckDeadline deadline)
+            throws IOException {
+        URI endpoint = OsvAdvisoryClient.ENDPOINT;
+        var request = new HttpPost(endpoint);
+        request.setEntity(new ByteArrayEntity(payload, ContentType.APPLICATION_JSON));
+        request.setHeader("Accept", "application/json");
+        return exchange(endpoint, validatedAddress, Duration.ofMillis(800), deadline, request, response -> {
+            int status = response.getCode();
+            if (status != 200) return new OsvAdvisoryClient.WireResult(status, new byte[0]);
+            var entity = response.getEntity();
+            if (entity == null || entity.getContentLength() > OsvAdvisoryClient.MAX_RESPONSE_BYTES) {
+                throw new IOException("Advisory response outside supported bounds");
+            }
+            // Connection cleanup closes the socket before closing the response; never drain an oversized entity.
+            byte[] result = entity.getContent().readNBytes(OsvAdvisoryClient.MAX_RESPONSE_BYTES + 1);
+            deadline.remainingNanos();
+            return new OsvAdvisoryClient.WireResult(status, result);
+        });
+    }
+
+    private <T> T exchange(URI uri, InetAddress validatedAddress, Duration timeout, WebsiteCheckDeadline deadline,
+                           HttpUriRequestBase request, ResponseReader<T> reader) throws IOException {
         String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
         String host = uri.getHost();
         if (host.startsWith("[")) {
@@ -112,14 +149,8 @@ final class PinnedWebsiteHttpTransport implements WebsiteHttpTransport {
                 .build();
         CloseableHttpResponse response = null;
         try {
-            response = (CloseableHttpResponse) client.executeOpen(target, new HttpGet(uri), null);
-            Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-            for (String name : CHECKED_HEADERS) {
-                for (var header : response.getHeaders(name)) {
-                    headers.computeIfAbsent(name, key -> new ArrayList<>()).add(header.getValue());
-                }
-            }
-            return new Response(response.getCode(), HttpHeaders.of(headers, (name, value) -> true));
+            response = (CloseableHttpResponse) client.executeOpen(target, request, null);
+            return reader.read(response);
         } finally {
             // Do not let response closure drain an entity from the network.
             deadline.closeSocket();
@@ -128,5 +159,10 @@ final class PinnedWebsiteHttpTransport implements WebsiteHttpTransport {
             }
             client.close(CloseMode.IMMEDIATE);
         }
+    }
+
+    @FunctionalInterface
+    private interface ResponseReader<T> {
+        T read(CloseableHttpResponse response) throws IOException;
     }
 }

@@ -12,6 +12,11 @@ const isTextList = (value: unknown) => Array.isArray(value) && value.every(isTex
 const isStatus = (value: unknown) => PROJECT_STATUSES.some((status) => status === value)
 const isCount = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
+function isAdvisory(value: unknown) {
+  return value == null || (isRecord(value) && isText(value.id) && isText(value.ecosystem)
+    && isText(value.packageName) && isText(value.version) && isText(value.scope) && isText(value.sourceUrl))
+}
+
 function isProjectResult(value: unknown): value is ProjectAnalysisResponse {
   return isRecord(value)
     && isText(value.projectName)
@@ -35,7 +40,7 @@ function isProjectResult(value: unknown): value is ProjectAnalysisResponse {
       && isOptionalText(item.ruleId) && isOptionalText(item.category)
       && isOptionalText(item.recommendation) && isOptionalText(item.filePath)
       && (item.lineNumber == null || isCount(item.lineNumber))
-      && isOptionalText(item.serviceIdentifier) && isTextList(item.limitations))
+      && isOptionalText(item.serviceIdentifier) && isAdvisory(item.advisory) && isTextList(item.limitations))
 }
 
 export async function analyzeProjectFiles(

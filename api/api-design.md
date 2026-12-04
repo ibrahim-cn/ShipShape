@@ -552,6 +552,14 @@ Upload `.github/workflows/<name>.yml` or `.yaml`, or `.gitlab-ci.yml` at the roo
 
 Limits: 16 files, 100,000 characters per file and 400,000 per project, one YAML document, nesting 16, aliases disabled, 4,000 YAML nodes, 40 jobs per file, 60 steps per job, and 180 findings. `CICD.INPUT`, `CICD.PARSE_ERROR`, and `CICD.LIMIT` signal incomplete analysis. Rules report one decisive example per file and use fixed explanations and masked evidence.
 
+### Dependency advisory lookup (`VULNERABILITIES`)
+
+Network lookup is **disabled by default**. An operator may set `SHIPSHAPE_ADVISORIES_ENABLED=true` and `SHIPSHAPE_ADVISORIES_PUBLIC_PACKAGES` to a comma-separated list of **explicitly approved public identities**, for example `npm:react,Maven:org.springframework:spring-core`. Enable this only after deployment users are informed that the allowlisted public identities and exact versions will be sent to OSV. Uploads cannot change this configuration or supply destinations. The service sends only the matching ecosystem, package identity and version to `https://api.osv.dev/v1/querybatch`; it does not send filenames, private identifiers, credentials, manifest contents, or scripts.
+
+The module uses the bounded manifest parsers and supports literal numeric Maven release versions on direct JAR declarations and exact three-component npm releases. Ranges, SNAPSHOTs, version properties, aliases, lockfile and transitive selections, versions with qualifiers, and non-allowlisted declarations remain outside coverage. No dependency is installed or resolved against a repository. One batch per project permits at most 32 package/version pairs, with one global in-flight request, an 800 ms transport budget, a 256 kB response limit, no redirects, and no retries. After a rate-limit response, lookups pause for 30 seconds. DNS answers must be public and the connection pins the vetted address while verifying the TLS hostname. The existing analyzer deadline remains authoritative for the request.
+
+`VULN-001` warns on an OSV match and includes optional `advisory` provenance: `id`, `ecosystem`, `packageName`, `version`, `scope` (`DIRECT_DECLARATION`), and `sourceUrl`. `VULN-002` records no returned matches for a successfully checked declaration, at query time. The OSV batch endpoint provides identifiers, not severity scores or fixed versions; the application does not infer either. Unavailable, malformed, over-limit or paginated results report incomplete coverage. An empty reply does not establish that a project or any installed dependency is safe.
+
 **Response Fields:**
 
 | Field | Type | Description |
@@ -662,7 +670,7 @@ Limits: 16 files, 100,000 characters per file and 400,000 per project, one YAML 
     "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
     "Dependency checks evaluate uploaded direct declarations and supported lock metadata; parent POMs, external BOMs, registries, installed packages, and unsupported workspace modes are not resolved.",
     "ZIP input and GitHub repository input are not implemented.",
-    "Uploaded files are not executed, built, or sent to external services."
+    "Uploaded files are not executed or built. Opt-in advisory queries send only approved public package identities and exact versions."
   ]
 }
 ```

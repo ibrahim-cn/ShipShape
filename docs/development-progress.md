@@ -1,18 +1,17 @@
 # ShipShape development checkpoint
 
-- **Current phase:** 3 — Task 10 verified; publication gate in progress.
-- **Active branch / worktree:** `feature/task-10-cicd-pipeline-analysis` / `shipshape-task10`.
-- **Last verified published main at entry:** `3e9ca0de0b23180ad1bd1fd4845165fa7559a4df` (521 tests, 41 suites).
-- **Completed:** Hardening 01–05 and consolidated regression validation are published. Phase 2 passed 111 focused tests; feature ref `fix/final-regression` tracks the local `test/final-regression` branch.
-- **Acceptance:** Restricted GitHub/GitLab YAML, actionable findings without sensitive values, truthful coverage and inventory, runnable tests and browser upload, and fast-forward verification.
-- **Evidence:** [Consolidated validation](../evidence/final-regression/) and [Task 10](../evidence/task-10/).
+- **Current phase:** 4 — Task 11 verified; publication gate in progress.
+- **Active branch / worktree:** `feature/task-11-vulnerability-analysis` / `shipshape-task11`.
+- **Last verified published main at entry:** `61e297d440194bfa4bdf25cfaf695beb5055ba05` (534 tests, 43 suites).
+- **Completed:** Hardening 01–05, consolidated regression validation, and Task 10 are published. Task 10 passed 48 focused tests and two packaged API and two browser checks.
+- **Acceptance:** Genuine bounded OSV lookup for approved public exact direct versions; mocked verified result paths, privacy and timeout controls, explicit incomplete coverage, frontend compatibility, and fast-forward verification.
+- **Evidence:** [Task 10](../evidence/task-10/) and [Task 11](../evidence/task-11/).
 - **Limitations:** Static checks do not verify runtime behavior. NFR-02 and NFR-03 are PARTIAL. Live AWS deployment is `BLOCKED_PENDING_APPROVAL`.
 - **Unresolved blockers:** None at entry from repository, branch, or preservation checks.
-- **Next action:** Publish Task 10 (534 tests across 43 suites, 48 focused, two packaged API and two browser checks), verify the refs, and begin Task 11.
+- **Next action:** Publish Task 11 (551 tests in 46 suites, 127 focused, packaged API/browser passed), verify the refs, then begin the readiness dashboard.
 
 ## Pending phases
 
-4. Task 11 — verified dependency advisory analysis.
 5. Readiness dashboard and result exploration.
 6. Explainable readiness score with separate coverage.
 7. JSON report export; PDF optional.

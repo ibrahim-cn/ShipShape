@@ -1,0 +1,76 @@
+Java 17 clean verify: 551 tests, 46 suites; zero failures, errors, or skips.
+Executable Spring Boot JAR: manifest verified.
+
+focused:
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.057 s -- in com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.240 s -- in com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.185 s -- in com.shipshape.backend.controller.WebsiteCheckControllerTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.shipshape.backend.service.WebsiteCheckServiceTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in com.shipshape.backend.service.DependencyAnalysisServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.288 s -- in com.shipshape.backend.service.OsvAdvisoryClientTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.shipshape.backend.service.VulnerabilityProjectAnalyzerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.DependencyProjectAnalyzerTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.040 s -- in com.shipshape.backend.service.WebsiteCheckDeadlineTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.693 s -- in com.shipshape.backend.service.PinnedWebsiteHttpTransportTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.141 s -- in com.shipshape.backend.service.VulnerabilityEndpointIntegrationTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.724 s -- in com.shipshape.backend.service.ProjectAnalyzerIsolationTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.278 s -- in com.shipshape.backend.service.WebsiteCheckServiceMoreTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.shipshape.backend.service.DependencyManifestParserTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.326 s -- in com.shipshape.backend.service.WebsiteTransportLimitsTest
+[INFO] Tests run: 127, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+clean-verify:
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.shipshape.backend.dto.FindingStatusTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.966 s -- in com.shipshape.backend.BackendApplicationTests
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.shipshape.backend.util.UrlValidatorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.080 s -- in com.shipshape.backend.integration.ProjectAnalyzerIsolationIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.182 s -- in com.shipshape.backend.integration.PipelineAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in com.shipshape.backend.integration.IgnoreAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.066 s -- in com.shipshape.backend.integration.ProjectAnalysisIntegrationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.053 s -- in com.shipshape.backend.integration.DependencyAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.shipshape.backend.integration.SpringConfigAnalysisIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.shipshape.backend.integration.SecretDetectionIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.shipshape.backend.integration.EnvironmentAnalysisIntegrationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in com.shipshape.backend.integration.HealthReliabilityIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.shipshape.backend.integration.CrossModuleRegressionIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in com.shipshape.backend.controller.HealthControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.142 s -- in com.shipshape.backend.controller.WebsiteCheckControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.135 s -- in com.shipshape.backend.controller.DockerfileAnalysisControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in com.shipshape.backend.controller.ProjectAnalysisControllerTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.046 s -- in com.shipshape.backend.service.SpringConfigurationAnalysisServiceTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.shipshape.backend.service.WebsiteCheckServiceTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in com.shipshape.backend.service.DependencyAnalysisServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.shipshape.backend.service.IgnorePatternMatcherTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.shipshape.backend.service.ProjectAnalysisServiceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.shipshape.backend.service.EnvironmentProjectAnalyzerTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.shipshape.backend.service.PipelineProjectAnalyzerTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.shipshape.backend.service.SecretDetectionServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.273 s -- in com.shipshape.backend.service.OsvAdvisoryClientTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.shipshape.backend.service.VulnerabilityProjectAnalyzerTest
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in com.shipshape.backend.service.HealthReliabilityAnalysisServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.DependencyProjectAnalyzerTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.shipshape.backend.service.ProjectInputServiceTest
+[INFO] Tests run: 57, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in com.shipshape.backend.service.HealthReliabilityHardeningTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.997 s -- in com.shipshape.backend.service.WebsiteCheckDeadlineTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.519 s -- in com.shipshape.backend.service.PinnedWebsiteHttpTransportTest
+[INFO] Tests run: 36, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.shipshape.backend.service.ComposeAnalysisServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.NpmVersionSpecTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.112 s -- in com.shipshape.backend.service.VulnerabilityEndpointIntegrationTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.729 s -- in com.shipshape.backend.service.ProjectAnalyzerIsolationTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.268 s -- in com.shipshape.backend.service.WebsiteCheckServiceMoreTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.shipshape.backend.service.SecretProjectAnalyzerTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.shipshape.backend.service.IgnoreFileAnalysisServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.shipshape.backend.service.DependencyManifestParserTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.171 s -- in com.shipshape.backend.service.ResourceAdmissionIntegrationTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.315 s -- in com.shipshape.backend.service.WebsiteTransportLimitsTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in com.shipshape.backend.service.EnvironmentConfigurationServiceTest
+[INFO] Tests run: 94, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.shipshape.backend.service.DockerfileAnalysisServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.shipshape.backend.service.SpringConfigParserTest
+[INFO] Tests run: 551, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+frontend:
+added 24 packages, and audited 25 packages in 656ms
+> tsc --noEmit && vite build
+✓ built in 293ms

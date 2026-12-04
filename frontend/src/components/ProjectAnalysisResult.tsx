@@ -105,6 +105,15 @@ function ProjectAnalysisResult({ result }: { result: ProjectAnalysisResponse }) 
                   {finding.filePath}{finding.lineNumber != null ? `:${finding.lineNumber}` : ''}
                 </div>
               )}
+              {finding.advisory && (
+                <p className="header-value">
+                  {finding.advisory.ecosystem} {finding.advisory.packageName}@{finding.advisory.version} · direct declaration ·{' '}
+                  {finding.advisory.sourceUrl === `https://osv.dev/vulnerability/${finding.advisory.id}`
+                    && /^[A-Z][A-Za-z0-9_-]{2,119}$/.test(finding.advisory.id)
+                    ? <a href={finding.advisory.sourceUrl} target="_blank" rel="noopener noreferrer">{finding.advisory.id}</a>
+                    : finding.advisory.id}
+                </p>
+              )}
               <p>{finding.explanation}</p>
               <p className="finding-action"><strong>Suggested action:</strong>{' '}
                 {finding.recommendation || finding.suggestedAction}

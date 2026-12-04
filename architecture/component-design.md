@@ -140,7 +140,11 @@ The isolated worker returns findings and per-file outcomes from the same evaluat
 
 Shutdown uses Spring Boot duration syntax and a seven-day bound. Compose and Dockerfile share one timing check using exact nanoseconds for explicitly unit-tagged durations within that bound. A faster startup interval is valid. No command is executed, and no runtime health or resource enforcement is inferred.
 
-### 2.15 Result Formatter
+### 2.15 Dependency Advisory Lookup
+
+`VulnerabilityProjectAnalyzer` selects bounded direct versions from the existing dependency parsers and checks them against an operator-controlled public allowlist. `OsvAdvisoryClient` sends at most one batch to a fixed OSV endpoint using the shared address-pinned HTTPS transport. One request may be active; the deadline watchdog closes its socket, and the in-flight slot and analyzer lease remain held until blocking work exits. No uploads or private identities are forwarded. Incomplete lookup cannot produce a clean project verdict. Advisory details are optional public provenance; the frontend only links to the expected OSV origin.
+
+### 2.16 Result Formatter
 
 This component combines findings into a consistent result structure.
 
@@ -175,4 +179,4 @@ Dockerfile, Compose, secret, environment, ignore-file, Spring Boot configuration
 
 ## 6. Implementation Status
 
-The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. `PipelineProjectAnalyzer` registers `CI_CD` in the same isolated project pipeline. Its node-only YAML reader preserves scalar key spelling, rejects duplicate keys and aliases, and reports bounded findings and per-file coverage. See the [Task 10 evidence](../evidence/task-10/) and [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md). ZIP input, GitHub repository intake, vulnerability analysis, and AWS deployment are not implemented.
+The website check, standalone Dockerfile check, and multipart Project Analysis are available in the local browser UI. The isolated pipeline includes [CI/CD analysis](../evidence/task-10/) and [opt-in dependency advisory lookup](../evidence/task-11/). See the [Week 8 diagram guide](../evidence/week-08/architecture-diagram-guide.md) for the original system diagram. ZIP input, GitHub repository intake, and AWS deployment are not implemented.

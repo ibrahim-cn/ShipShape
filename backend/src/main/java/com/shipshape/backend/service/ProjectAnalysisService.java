@@ -55,14 +55,14 @@ public class ProjectAnalysisService implements AutoCloseable {
 
     private static final List<String> LIMITATIONS = List.of(
             "Servlet multipart may spool uploaded parts to temporary storage; the application reads bytes only for the request and does not persist uploaded files.",
-            "The shared project pipeline includes Dockerfile, Compose, secret, environment, ignore-file, Spring Boot, dependency manifest, health/reliability, and CI/CD checks.",
+            "The shared project pipeline includes Dockerfile, Compose, secret, environment, ignore-file, Spring Boot, dependency manifest, health/reliability, CI/CD, and vulnerability checks.",
             "Health and reliability checks inspect supplied static configuration only; runtime health, container enforcement, and platform behavior are not verified.",
             "A passing static secret scan does not prove that credentials are valid, active, or that the project is production-ready.",
             "Static environment analysis does not resolve runtime values or prove that a deployment is production-ready.",
             "Ignore analysis evaluates uploaded policies and paths only, not Git tracking state or actual Docker build contents.",
             "Spring Boot checks evaluate supplied production candidates only; no external configuration or runtime profile is resolved.",
             "ZIP input and GitHub repository input are not implemented.",
-            "Uploaded files are not executed, built, or sent to external services.",
+            "Uploaded files are not executed or built. Opt-in advisory queries send only approved public package identities and exact versions.",
             "A timed-out analyzer is asked to stop. If it ignores interruption, it retains worker and upload capacity until it exits."
     );
 
@@ -273,6 +273,7 @@ public class ProjectAnalysisService implements AutoCloseable {
         copy.setLineNumber(source.getLineNumber());
         copy.setMaskedEvidence(source.getMaskedEvidence());
         copy.setServiceIdentifier(source.getServiceIdentifier());
+        copy.setAdvisory(source.getAdvisory());
         copy.setLimitations(source.getLimitations());
         return copy;
     }

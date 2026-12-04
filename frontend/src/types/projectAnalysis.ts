@@ -20,6 +20,14 @@ export interface ProjectFinding extends Finding {
   filePath: string | null
   lineNumber: number | null
   serviceIdentifier: string | null
+  advisory?: {
+    id: string
+    ecosystem: string
+    packageName: string
+    version: string
+    scope: string
+    sourceUrl: string
+  }
   limitations: string[]
 }
 

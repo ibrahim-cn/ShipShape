@@ -1,5 +1,7 @@
 package com.shipshape.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +18,7 @@ public class Finding {
     private Integer lineNumber;
     private String maskedEvidence;
     private String serviceIdentifier;
+    private AdvisoryReference advisory;
     private List<String> limitations;
 
     public Finding() {
@@ -142,6 +145,15 @@ public class Finding {
 
     public void setServiceIdentifier(String serviceIdentifier) {
         this.serviceIdentifier = serviceIdentifier;
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public AdvisoryReference getAdvisory() {
+        return advisory;
+    }
+
+    public void setAdvisory(AdvisoryReference advisory) {
+        this.advisory = advisory;
     }
 
     public List<String> getLimitations() {

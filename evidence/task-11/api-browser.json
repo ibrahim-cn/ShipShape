@@ -1,0 +1,32 @@
+{
+  "api": {
+    "advisory-lookup-disabled": {
+      "http": 200,
+      "module": {
+        "module": "VULNERABILITIES",
+        "status": "NOT_CHECKED",
+        "findingCount": 1
+      },
+      "modules": 10,
+      "findings": [
+        [
+          "VULN.DISABLED",
+          "NOT_CHECKED"
+        ]
+      ],
+      "inventory": {
+        "package.json": "ANALYZED",
+        "pom.xml": "ANALYZED"
+      },
+      "incomplete": true
+    }
+  },
+  "browser": {
+    "advisory-lookup-disabled": {
+      "http": 200,
+      "module_status": "NOT_CHECKED",
+      "inventory_rows": 2
+    }
+  },
+  "browser_errors": []
+}

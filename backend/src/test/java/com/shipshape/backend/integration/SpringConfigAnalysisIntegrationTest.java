@@ -49,7 +49,7 @@ class SpringConfigAnalysisIntegrationTest {
     void riskyProductionFixtureReportsAllSevenRulesAndKeepsExistingAnalyzerResults() throws Exception {
         Result result = fixture("risky", PROJECT_FILES);
         assertEquals(Set.of("DOCKERFILE", "COMPOSE", "SECRETS", "ENVIRONMENT", "IGNORE", "SPRING_CONFIG", "DEPENDENCIES",
-                        "HEALTH_RELIABILITY", "CI_CD"),
+                        "HEALTH_RELIABILITY", "CI_CD", "VULNERABILITIES"),
                 Set.copyOf(result.report().implementedModules()));
         assertEquals("FAIL", module(result, "SPRING_CONFIG"));
         assertEquals("FAIL", module(result, "SECRETS"));

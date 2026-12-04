@@ -14,7 +14,7 @@ Basic deployment checks are easy to overlook when website behavior, container de
 |---|---|
 | **Website Check** | Reachability, upstream HTTP status, elapsed time across redirects, final HTTPS use, and basic checks for HSTS, Content Security Policy, and X-Content-Type-Options. |
 | **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Bounded parsing handles variable references, heredocs, COPY/ADD operand forms, continuations, and broad permission patterns; unsupported or skipped syntax is reported explicitly. |
-| **Project Analysis** | Select files and edit their project-relative paths. Static modules include Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, and GitHub Actions and GitLab CI pipelines. |
+| **Project Analysis** | Select files and edit their project-relative paths. Static modules include Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, and CI/CD pipelines. Optional OSV advisory queries cover explicitly approved public packages. |
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
 
@@ -143,9 +143,9 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 
 ## Known limitations
 
-- Static analysis does not build images or execute uploaded files, health commands, or deployments. It cannot resolve runtime configuration or guarantee production readiness. Dependency checks use supported manifests and lockfiles; they do not perform vulnerability analysis.
+- Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately.
 - Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Production egress and load behavior remain unverified.
-- Workflow analysis inspects uploaded YAML only. It does not fetch actions or includes, execute jobs, or verify hosted environment approvals. ZIP and repository intake, vulnerability analysis, and AWS deployment are not implemented.
+- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP and repository intake and AWS deployment are not implemented.
 
 ## Future improvements
 
