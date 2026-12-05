@@ -43,13 +43,15 @@ docker image inspect --format '{{.Id}} {{.RepoDigests}}' shipshape/frontend:<ful
 sha256sum shipshape-images.tar
 ```
 
+Preflight build on the approved macOS ARM64 builder at this revision (2026-12-05) produced backend image `sha256:659a30e2e6157e491decd7651efa8a8dbef9b7a82300da06401551b2934cd770` and frontend image `sha256:a62f9f41dea232c62644de00bb352600186b14638bccd664a895426a833c7509`. The tagged release archive `shipshape-images-0a28072.tar` has SHA-256 `f68b0e3f751c623f086e8a9a737868afc64d41ed0ac8471d2fb7fee317837771`. The backend JAR inside the image hashes to `70b7f1a56417925420e146e43be9f473d58e056abfb4c835f34e22d0deac70be`; Maven output is not bit-reproducible, so the image ID, not the handover JAR hash, is the container identity. Record these values in the release manifest.
+
 The release manifest must contain the commit SHA, both image IDs, the archive SHA-256, and the base-image table above. Do not deploy until the manifest is complete and reviewed.
 
 ## Approval and access
 
-Approve the region, spending limit, reviewer IPv4 CIDR, existing EC2 key pair, existing DNS zone/domain, and the release SHA. [The stack](../deployment/aws/stack.yml) would create one VPC, IPv4 subnet, internet gateway, default route, security group, launch template and instance with one encrypted 20 GiB volume and one auto-assigned public IPv4. Add one DNS A record in the approved existing zone; an address change after stop/start requires updating it. Do not create IAM roles, Elastic IPs, Route 53 zones, alarms, or budgets as a side effect. If a stable IP or new DNS zone is needed, request separate approval.
+Approve the region, availability zone, spending limit, reviewer IPv4 CIDR, existing EC2 key pair, existing DNS zone/domain, and the release SHA. The stack pins the subnet to the approved `AvailabilityZone`; use an AZ that offers `t4g.small` (`us-east-1a`, `-b`, `-c`, `-d`, or `-f`; `us-east-1e` does not). [The stack](../deployment/aws/stack.yml) would create one VPC, IPv4 subnet, internet gateway, default route, security group, launch template and instance with one encrypted 20 GiB volume and one auto-assigned public IPv4. Add one DNS A record in the approved existing zone; an address change after stop/start requires updating it. Do not create IAM roles, Elastic IPs, Route 53 zones, alarms, or budgets as a side effect. If a stable IP or new DNS zone is needed, request separate approval.
 
-An account-approved temporary operator role is an external launch prerequisite. Have the account owner validate its scope for CloudFormation operations on this stack, dependent EC2 networking and instance operations in `us-east-1`, read-only review, and teardown of only stack-owned resources. The packet does not grant these permissions or create a runtime instance profile. Restrict SSH and HTTPS to the approved CIDR; use key-only SSH. Port 80 serves ACME HTTP-01 and redirects, never the application directly. Caddy terminates HTTPS. Docker ports stay loopback-only; the backend port is not published.
+An account-approved temporary operator role is an external launch prerequisite. Have the account owner validate its scope for CloudFormation operations on this stack, dependent EC2 networking and instance operations in `us-east-1`, read-only review, and teardown of only stack-owned resources. The packet does not grant these permissions or create a runtime instance profile. Restrict SSH and HTTPS to the approved CIDR; use key-only SSH. Port 80 serves ACME HTTP-01 and redirects, never the application directly; the approved decision is HTTP-01 with TCP 80 open to the internet for ACME and redirects only, while the application remains on 443. Caddy terminates HTTPS. Docker ports stay loopback-only; the backend port is not published.
 
 Minimum operator scope for approval review:
 
@@ -60,7 +62,7 @@ Minimum operator scope for approval review:
 
 ## Egress controls and release gate
 
-Disable the EC2 metadata service in the launch template and verify that no IAM role is attached. Use the named IPv4 bridge wired by the [AWS Compose override](../deployment/aws/compose.aws.yml). The [host nftables policy](../deployment/aws/shipshape-egress.nft), loaded before the Compose service, drops bridge traffic to the host and nonpublic destinations. It permits only the frontend-to-backend API connection, the backend's DNS queries to the designated VPC resolver, public IPv4 HTTP/S, and established replies. Keep Docker IPv6 off and retain application URL validation, per-hop DNS pinning and TLS verification. The security group is an additional port boundary; it is not a substitute for host address filtering. Keep OSV off for the initial demo.
+Disable the EC2 metadata service in the launch template and verify that no IAM role is attached. Use the named IPv4 bridge wired by the [AWS Compose override](../deployment/aws/compose.aws.yml). The [host nftables policy](../deployment/aws/shipshape-egress.nft), loaded before the Compose service, drops bridge traffic to the host and nonpublic destinations. It permits only the frontend-to-backend API connection, the backend's DNS queries to the designated VPC resolver, public IPv4 HTTP/S, and established replies. Keep Docker IPv6 off and retain application URL validation, per-hop DNS pinning and TLS verification. The security group is an additional port boundary; it is not a substitute for host address filtering. Keep OSV off for the initial demo. The security group also permits UDP 123 to the Amazon Time Sync Service at `169.254.169.123/32`; configure `systemd-timesyncd` to use that address and verify `timedatectl` reports synchronization. Without this rule, the default Ubuntu NTP path is blocked by the security group.
 
 Before opening reviewer access, confirm the correct bridge and policy are active and persist across reboot. On the approved instance, verify HTTPS, outbound checks against an owned public test URL, packet counters and denied connections to an isolated test target you own. Confirm metadata is disabled using the approved instance configuration. Confirm the Docker bridge cannot reach host services or other private networks. Treat the release as blocked if these checks fail; do not rely on local controls as cloud evidence.
 
@@ -84,6 +86,10 @@ docker compose -p shipshape -f compose.yml -f deployment/aws/compose.aws.yml \
 ```
 
 Run the vulnerable, clean and forced-timeout checks from the acceptance matrix. The `SHIPSHAPE_ADVISORIES_*` environment mapping was verified locally with a 100 ms override, which produced `VULN.LOOKUP` and the deadline message. The existing egress policy already permits public HTTP/S and DNS, so no firewall change is required. After acceptance, recreate the stack with the normal `shipshape.service` configuration so OSV is disabled for the reviewer demo unless a separate approval explicitly keeps it on. The allowlist is not a substitute for review: only `npm:lodash` and `npm:express` are queried in this acceptance profile.
+
+## Tomcat advisory recheck
+
+Rechecked 2026-12-05: Maven Central metadata lists `11.0.29` as the latest release; `11.0.30` is not released. `CVE-2026-133325` affects `11.0.28–11.0.29` only when Tomcat clustering uses TLS 1.3 with TLS-PSK. This application does not configure Tomcat clustering or TLS-PSK, so the vulnerable path is not reachable. If clustering is ever enabled, use TLS 1.2 until `11.0.30` is available. This preserves the `CONDITIONAL GO` decision.
 
 ## Live acceptance matrix
 
@@ -109,24 +115,34 @@ Run the vulnerable, clean and forced-timeout checks from the acceptance matrix. 
 
 ## Read-only preflight
 
-The preparation environment had no AWS CLI and no `~/.aws` credentials, so no account-level AWS checks were possible and no resources were created. Public pricing and the Tomcat advisory were checked over HTTPS. At the approval gate, run these read-only checks before any provisioning:
+Preflight on 2026-12-05 used AWS CLI `2.43.3` with profile `shipshape` in `us-east-1`. `sts get-caller-identity` returned IAM user `arn:aws:iam::390449414251:user/macShipShape` (not root). The account had no EC2 instances, CloudFormation stacks, key pairs, Elastic IPs, volumes or launch templates; the only VPC was the default `vpc-05b664d94f4436eab` (`172.31.0.0/16`). The reviewed AMI was `ami-04766a25e3caffdc1` (Ubuntu 24.04 ARM64, `/dev/sda1`, created 2026-12-03). `t4g.small` was offered in `us-east-1a/b/c/d/f`, not `us-east-1e`. `aws cloudformation validate-template` passed.
+
+The read-only identity could not list Route 53 zones, Budgets, Cost Explorer, IAM attached policies or Pricing API data (`AccessDenied`/`AccessDeniedException`). Verify those in the console before approval; do not grant permissions automatically.
+
+At the approval gate, run these read-only checks before any provisioning:
 
 ```sh
 aws sts get-caller-identity
-aws ec2 describe-instance-types --region us-east-1 --instance-types t4g.small
+aws ec2 describe-instances --region us-east-1 --query 'Reservations[].Instances[].InstanceId'
+aws cloudformation list-stacks --region us-east-1 --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE --query 'StackSummaries[].StackName'
+aws ec2 describe-key-pairs --region us-east-1 --query 'KeyPairs[].KeyName'
+aws ec2 describe-instance-type-offerings --region us-east-1 \
+  --location-type availability-zone --filters 'Name=instance-type,Values=t4g.small' \
+  --query 'InstanceTypeOfferings[].Location'
 aws ec2 describe-images --region us-east-1 --owners 099720109477 \
   --filters 'Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-*' \
             'Name=state,Values=available' \
   --query 'Images|sort_by(@,&CreationDate)[-1].[ImageId,Name,CreationDate]'
-aws ec2 describe-key-pairs --region us-east-1 --key-names <approved-key>
+aws cloudformation validate-template --region us-east-1 \
+  --template-body file://deployment/aws/stack.yml
 aws route53 list-hosted-zones --query 'HostedZones[].{Name:Name,Id:Id}'
 ```
 
-Stop if the account, region, AMI, key, domain or reviewer CIDR differs from the approved plan. No `run-instances`, `create-stack`, `create-volume`, `allocate-address` or DNS mutation is part of this preparation.
+Stop if the account, region, AZ, AMI, key, domain, reviewer CIDR, image IDs, archive hash or template differs from the approved plan. No `run-instances`, `create-stack`, `create-volume`, `allocate-address` or DNS mutation is part of this preparation.
 
 ## Reproducible rollout after approval
 
-1. Review the change set using the [CloudFormation template](../deployment/aws/stack.yml). Supply `AmiId` from an official Canonical Ubuntu 24.04 ARM64 EBS image with `/dev/sda1` root, the existing `KeyName`, and `OperatorCidr`. Review stack ownership, subnets, security group, disk settings and current price. Only after approval, deploy the reviewed stack in `us-east-1` using the console or `aws cloudformation deploy --region us-east-1 --stack-name shipshape-demo --template-file deployment/aws/stack.yml --parameter-overrides AmiId=<approved-ami> KeyName=<approved-key> OperatorCidr=<approved-cidr>` (replace all placeholders before running).
+1. Review the change set using the [CloudFormation template](../deployment/aws/stack.yml). Supply `AmiId` from an official Canonical Ubuntu 24.04 ARM64 EBS image with `/dev/sda1` root, the existing `KeyName`, `OperatorCidr`, and `AvailabilityZone` (default `us-east-1a`; confirm it offers `t4g.small`). Review stack ownership, subnets, security group, disk settings and current price. Only after approval, deploy the reviewed stack in `us-east-1` using the console or `aws cloudformation deploy --region us-east-1 --stack-name shipshape-demo --template-file deployment/aws/stack.yml --parameter-overrides AmiId=<approved-ami> KeyName=<approved-key> OperatorCidr=<approved-cidr> AvailabilityZone=<approved-az>` (replace all placeholders before running).
 2. On a trusted ARM64 builder, check out the verified commit. Set `SHIPSHAPE_REVISION` to the full commit SHA. Run `docker compose build`, tag `shipshape/backend:local` and `shipshape/frontend:local` with that SHA, and `docker save -o shipshape-images.tar` the two SHA tags. Record and compare its SHA-256 on transfer. Transfer the reviewed checkout and archive over SSH without transmitting build credentials. Install supported Docker Engine with Compose v2, nftables, and Caddy from official package repositories on the approved host. Put the reviewed checkout under root-owned `/opt/shipshape` and `docker load -i shipshape-images.tar`.
 3. Create `/etc/shipshape/release.env` containing only `SHIPSHAPE_REVISION=<verified-sha>` and `SHIPSHAPE_PORT=4173`. Validate Compose with `docker compose --env-file /etc/shipshape/release.env -f compose.yml -f deployment/aws/compose.aws.yml config --quiet`; verify bridge addressing does not overlap host routes. Check nftables with `sudo nft --check -f deployment/aws/shipshape-egress.nft` (Ubuntu 24.04, tested with nftables 1.0.9). Install both [systemd units](../deployment/aws/) under `/etc/systemd/system`, run `sudo systemctl daemon-reload`, and start `shipshape.service`. `Requires` prevents startup if the policy unit fails. `systemctl reload shipshape-egress.service` atomically replaces the dedicated policy; validate the new file first and check counters afterwards. Never flush unrelated host or Docker firewall rules.
 4. Configure the approved DNS A record. Install the supplied `Caddyfile` at `/etc/caddy/Caddyfile` and [the Caddy systemd drop-in](../deployment/aws/caddy-shipshape.conf) at `/etc/systemd/system/caddy.service.d/shipshape.conf`. In root-owned `/etc/shipshape/caddy.env`, set `SHIPSHAPE_DOMAIN` to the approved hostname (no scheme or path). Validate with `sudo -u caddy env SHIPSHAPE_DOMAIN=<approved-domain> caddy validate --config /etc/caddy/Caddyfile`. Run `systemctl daemon-reload` and restart Caddy so it reads the new environment. Confirm HTTP redirects, certificate renewal, loopback service health and HTTPS project submission. Enable the units for boot only after checks pass. Keep the previous release's image tags and configuration for rollback.
