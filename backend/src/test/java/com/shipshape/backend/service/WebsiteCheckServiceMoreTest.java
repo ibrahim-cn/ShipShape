@@ -105,8 +105,57 @@ class WebsiteCheckServiceMoreTest {
         WebsiteCheckResponse resp = svc.check("https://example.com");
         assertNotNull(resp.getSecurityHeaders());
         assertEquals(3, resp.getSecurityHeaders().size());
-        assertTrue(resp.getFindings().stream().anyMatch(f -> f.getStatus().equals("WARNING") || f.getStatus().equals("PASS")));
+        for (String name : List.of("Strict-Transport-Security", "Content-Security-Policy", "X-Content-Type-Options")) {
+            assertTrue(resp.getFindings().stream().anyMatch(f -> name.equals(f.getName()) && "WARNING".equals(f.getStatus())), name);
+        }
         assertEquals("WARNING", resp.getOverallStatus());
+    }
+
+    @Test
+    void queryOnlyRedirectPreservesTheCurrentPath() throws Exception {
+        var svc = service();
+        publicDns();
+        var initial = URI.create("https://example.com/item/my%20view?format=old");
+        var next = URI.create("https://example.com/item/my%20view?format=new");
+        when(transport.get(any(), any(), any(), any())).thenReturn(response(404, emptyHeaders()));
+        when(transport.get(eq(initial), any(), any(), any())).thenReturn(response(302, headers("Location", "?format=new")));
+        when(transport.get(eq(next), any(), any(), any())).thenReturn(response(200, emptyHeaders()));
+        assertEquals(200, svc.check(initial.toString()).getHttpStatusCode());
+        verify(transport).get(eq(next), eq(publicAddress()), any(), any());
+    }
+
+    @Test
+    void redirectLoopStopsBeforeReusingTheSameTarget() throws Exception {
+        var svc = service();
+        publicDns();
+        when(transport.get(any(), any(), any(), any())).thenReturn(response(302, headers("Location", "/same")));
+        assertEquals("Redirect loop detected", assertThrows(BadRequestException.class,
+                () -> svc.check("https://example.com/same")).getMessage());
+        verify(transport, times(1)).get(any(), any(), any(), any());
+    }
+
+    @Test
+    void sixthRedirectExceedsTheHopLimit() throws Exception {
+        var svc = service();
+        publicDns();
+        for (int i = 0; i <= 5; i++) {
+            var uri = URI.create("https://example.com/step-" + i);
+            when(transport.get(eq(uri), any(), any(), any())).thenReturn(response(302, headers("Location", "/step-" + (i + 1))));
+        }
+        assertEquals("Too many redirects", assertThrows(BadRequestException.class,
+                () -> svc.check("https://example.com/step-0")).getMessage());
+        verify(transport, times(6)).get(any(), any(), any(), any());
+    }
+
+    @Test
+    void missingDnsAnswersStopBeforeTransport() throws Exception {
+        var svc = service();
+        when(dnsResolver.resolve("example.com")).thenReturn(null, new InetAddress[0]);
+        for (int i = 0; i < 2; i++) {
+            assertEquals("Host not allowed", assertThrows(BadRequestException.class,
+                    () -> svc.check("https://example.com")).getMessage());
+        }
+        verifyNoInteractions(transport);
     }
 
     private HttpHeaders headers(String name, String value) {

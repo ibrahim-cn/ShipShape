@@ -7,7 +7,7 @@ services:
       SERVER_SHUTDOWN: graceful
       SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 15s
       SHIPSHAPE_ADVISORIES_ENABLED: 'false'
-      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=50.0 -XX:ActiveProcessorCount=2'
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=50.0 -XX:ActiveProcessorCount=1'
     stop_grace_period: 22s
     restart: unless-stopped
     read_only: true

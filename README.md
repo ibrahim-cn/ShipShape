@@ -1,8 +1,10 @@
 # ShipShape — Pre-Deployment Readiness Checker
 
-ShipShape is a web application that checks public website responses and analyzes selected project files before deployment. It reports findings with explanations, suggested actions, and explicit coverage gaps. The [published Week 7 baseline](https://github.com/ibrahim-cn/ShipShape/commit/16a3069a348d74349304d41c0d4f4d36efec8280) is the verified application described here. A restricted AWS demonstration is deployed; see [AWS deployment and recovery](docs/aws-deployment.md).
+ShipShape is a software engineering graduation project that checks public website responses and analyzes project configuration before deployment. It reports evidence, recommendations and coverage gaps in one dashboard. It runs locally from source or from the verified Docker Compose build.
 
-[Quick start](#run-locally) · [Usage examples](#usage-examples) · [Architecture](#architecture) · [AWS deployment](docs/aws-deployment.md) · [Verification and report](evidence/week-08/README.md)
+A restricted AWS demonstration is deployed; see [AWS deployment and recovery](docs/aws-deployment.md).
+
+[Quick start](#run-locally) · [Usage examples](#usage-examples) · [Demo and presentation](docs/portfolio-demo.md) · [Architecture](#architecture) · [Verification](evidence/final-system/) · [AWS deployment](docs/aws-deployment.md)
 
 ## Problem and objectives
 
@@ -14,7 +16,7 @@ Basic deployment checks are easy to overlook when website behavior, container de
 |---|---|
 | **Website Check** | Reachability, upstream HTTP status, elapsed time across redirects, final HTTPS use, and basic checks for HSTS, Content Security Policy, and X-Content-Type-Options. |
 | **Dockerfile Analysis** | Paste text to evaluate eight core rules, including the base image tag, final-stage user, startup command, and Health Check. Bounded parsing handles variable references, heredocs, COPY/ADD operand forms, continuations, and broad permission patterns; unsupported or skipped syntax is reported explicitly. |
-| **Project Analysis** | Select files and edit their project-relative paths. Static modules include Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, and CI/CD pipelines. Optional OSV advisory queries cover explicitly approved public packages. |
+| **Project Analysis** | Select files with project-relative paths or upload a bounded ZIP. Ten modules cover Dockerfile, Compose, secrets, environment, ignores, Spring Boot, dependencies, health/reliability, CI/CD and opt-in OSV lookups for allowlisted public packages. Together with Website Check, these are eleven analysis modules; the standalone Dockerfile workflow reuses the project Dockerfile rule service. |
 
 Project results show the overall status, per-module summaries, file inventory, findings, recommendations, and limitations. `NOT_CHECKED`, `NOT_APPLICABLE`, and `ERROR` are distinct from `PASS`, `WARNING`, and `FAIL`. A passing static finding does not establish runtime health or production readiness.
 
@@ -24,7 +26,18 @@ Download a versioned JSON report from any completed analysis. The browser export
 
 ## Architecture
 
-The React client sends relative `/api` requests to the Vite development proxy on port 5173. The proxy forwards them to Spring Boot with embedded Tomcat on port 8080. The website service validates destinations before outbound requests and revalidates redirects. The project endpoint validates uploads, builds a request-scoped context, and runs the shared static analyzers. Responses return to the browser as JSON.
+```mermaid
+flowchart LR
+  UI[React dashboard] -->|Same-origin API| Proxy[Vite in development / Nginx in Compose]
+  Proxy --> API[Spring Boot]
+  API --> Website[Bounded website checks]
+  Website -->|Validated, pinned public IP| Web[Public website]
+  API --> Intake[Shared upload admission and limits]
+  Intake --> Workers[Isolated project analyzers]
+  Workers --> Report[Findings and coverage JSON]
+```
+
+Website checks revalidate each redirect, pin the connection to a vetted address and verify the original TLS hostname. Project intake shares bounded parsing and worker deadlines across files and ZIP. The response separates check status from coverage. OSV lookup is disabled by default and its opt-in policy is documented in the API contract.
 
 | Interface | Input |
 |---|---|
@@ -42,14 +55,14 @@ See the [API contract](api/api-design.md), [component design](architecture/compo
 |---|---|
 | Frontend | React 19, TypeScript 5.9, Vite 8, npm with a committed lockfile |
 | Backend | Java 17, Spring Boot 4.1.2, Spring MVC/Tomcat, Maven |
-| Verification | JUnit/Spring test suite, Playwright with Chrome for the recorded browser checks |
+| Delivery and verification | Docker Compose, Nginx, GitHub Actions, JUnit, Node tests, and Playwright |
 
 ## Run locally
 
 ### Prerequisites
 
 - JDK 17 (`JAVA_HOME` set to that JDK) and Maven 3.9+.
-- Node.js 20.19 or later on the 20.x line, or 22.12 or later, with npm.
+- Node.js 24 with npm (the version used by CI).
 - A browser, `curl` for the health check, free ports **8080** and **5173**, and writable temporary storage. The first build needs Maven and npm registry access or populated caches. Live Website Check needs network access to the submitted public site.
 
 ### Start the application
@@ -79,15 +92,17 @@ The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If
 
 ### Run with Docker Compose
 
-From this trusted repository, run `docker compose up --build --wait`, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
+With Docker Engine or Docker Desktop and Compose v2, run `docker compose up --build --wait` from this trusted repository, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
 
-Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base-image digests and install only ShipShape's own pinned build dependencies. The AWS demo uses Caddy for HTTPS and a host nftables policy for egress; production use would still require separate capacity, availability, and monitoring decisions.
+Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base digests; the frontend runtime applies signed Alpine package updates at build time. Scan and record the exact resulting image digests for release. Check the [pre-production release gate](docs/pre-production-audit.md) before publishing.
 
-The [AWS deployment and recovery record](docs/aws-deployment.md) documents the deployed restricted EC2 host, direct HTTPS verification, reboot recovery, rollback, drift, costs, and teardown. Access remains restricted to approved `/32` sources.
+The [AWS deployment and recovery record](docs/aws-deployment.md) documents the restricted EC2 host, Caddy HTTPS, host nftables egress policy, reboot recovery, rollback, drift, costs, and teardown. SSH and HTTPS remain restricted to approved `/32` sources.
 
 Each website check has one **10-second** deadline through the final response headers, including DNS and redirects. The checker keeps GET semantics and closes the connection without draining the body. `shipshape.limits.website-concurrency` defaults to **4** active checks and `shipshape.limits.multipart-concurrency` to **2** active uploads, with independent admission and JSON HTTP `503` on saturation. These are conservative starting points for a low-resource deployment: they bound concurrent DNS/socket work and limit simultaneous temporary files and CPU-heavy project analyses. Tune them against the instance's CPU, memory and temporary storage.
 
 Project Analysis defaults to **4 analyzer workers and a queue of 4** (`shipshape.limits.analyzer-concurrency`), **2,000 ms per module** (`shipshape.limits.analyzer-timeout-ms`, including queue time), and **10,000 ms for analysis after reading the input** (`shipshape.limits.project-analysis-timeout-ms`). A failed module yields a sanitized `ERROR`; a timed-out, cancelled, or unavailable module is `NOT_CHECKED`. Completed findings remain visible. An upload slot stays held through servlet cleanup and until any of its still-running workers exit.
+
+Live OSV lookup is opt-in (`shipshape.advisories.enabled`) and restricted to an explicit public-package allowlist (`shipshape.advisories.public-packages`). Each lookup has a bounded deadline (`shipshape.advisories.timeout-ms`, default **1,500 ms**, allowed **100–5,000 ms**) that covers DNS, TLS and the request and stays below the 2,000 ms analyzer budget. A timeout is reported as an explicit `VULN.LOOKUP` gap, not as a clean result.
 
 ## Usage examples
 
@@ -100,12 +115,11 @@ Submit `https://example.com`. The recorded run returned upstream HTTP 200 and sh
 Paste this synthetic example and select **Analyze Dockerfile**:
 
 ```dockerfile
-FROM node:20-alpine
+FROM alpine:3.22
 WORKDIR /app
-COPY package.json .
-USER node
-HEALTHCHECK CMD true
-CMD ["node", "server.js"]
+USER 10001
+HEALTHCHECK CMD test -f /tmp/ready
+CMD ["example-service"]
 ```
 
 This is text for the analyzer, not a build recipe for ShipShape. The recorded standalone result had eight passing core findings.
@@ -126,9 +140,9 @@ Blank or oversized Dockerfiles are reported as `DOCKERFILE.EMPTY` or `DOCKERFILE
 
 *Website Check: one recorded response from `example.com`.*
 
-![Corrected project result showing overall WARNING and separate module coverage](evidence/week-07/project-corrected.png)
+![Current project dashboard showing module coverage and expandable findings](evidence/final-system/dashboard.png)
 
-*Project Analysis: the corrected mixed fixture still has warnings and incomplete coverage.*
+*Current dashboard: the corrected fixture has separate finding status and coverage indicators.*
 
 [Project input validation](evidence/week-07/upload-validation.png) · [Risky fixture result](evidence/week-07/project-risky.png) · [Dockerfile result](evidence/week-07/dockerfile.png) · [Figure captions](evidence/week-08/screenshots.md)
 
@@ -138,10 +152,12 @@ From the repository root:
 
 ```sh
 (cd backend && mvn clean verify)
-(cd frontend && npm ci && npm run build)
+(cd frontend && npm ci && npm test && npm run build)
 ```
 
-The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **335 passing backend tests**, **8 passing Chrome scenarios**, **7 passing multipart boundary checks**, and **6 passing reproducibility checks**. The clean source snapshot used empty dependency caches on an existing macOS host. The [browser harness](evidence/week-07/verify.py) documents the fixtures and assertions; replay it in a separate copy to preserve the checked-in captures. See the [requirement traceability matrix](evidence/week-08/requirements-traceability.md) for the original acceptance criteria and gaps.
+The final local verification recorded **585 passing backend tests across 49 suites** on JDK 17 and **15 passing frontend tests**, with **91.63% line** and **77.57% branch** coverage. The prior pre-production audit at `2948bdbc08c2a6a57a92bf5bcc839d1ae6151d83` recorded 582 backend tests and passed [hosted CI run 47417369052](https://github.com/ibrahim-cn/ShipShape/actions/runs/47417369052); see the [main workflow runs](https://github.com/ibrahim-cn/ShipShape/actions/workflows/verify.yml?query=branch%3Amain) for the latest revision. The [earlier system validation](evidence/final-system/) recorded 563 backend and nine frontend tests at its own checkpoint; those counts are historical.
+
+Reproduce the browser workflow with `python3 frontend/tests/smoke.py` from the repository root after both builds and installing Playwright Chromium. The smoke test uses a simulated successful website response for one browser case; its other requests go to the local backend. See the [pre-production verification record](evidence/pre-production-audit/verification.md) and [original requirement traceability](evidence/week-08/requirements-traceability.md).
 
 ## Repository structure
 
@@ -150,19 +166,21 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 | [`frontend/`](frontend/) | React interface, API clients, and dev-server proxy. |
 | [`backend/`](backend/) | Spring Boot API, analyzers, tests, and synthetic fixtures. |
 | [`api/`](api/) · [`architecture/`](architecture/) | Current API and component design, the deployed AWS architecture, and the historical Week 3 diagram. |
-| [`docs/`](docs/) | AWS deployment and recovery record, deployment runbook, and project progress notes. |
+| [`docs/`](docs/) | Development checkpoint, scoring, demo guide, AWS deployment record, and recovery runbook. |
+| [`deployment/`](deployment/) | Container and system verification tools and the approval-gated AWS template. |
 | [`evidence/week-07/`](evidence/week-07/) | Baseline builds, browser replay, and original screenshots. |
 | [`evidence/week-08/`](evidence/week-08/) | Report material, traceability, diagram guide, screenshot captions, and Week 9 demo plan. |
 
 ## Known limitations
 
-- Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately.
-- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. The restricted AWS demo verifies egress enforcement and direct HTTPS; production load and availability remain unverified.
-- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred. AWS deployment is a single-host, reviewer-restricted demonstration, not a production service.
+- Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately. Live OSV results depend on external service availability; a timeout produces an explicit `VULN.LOOKUP` gap rather than a false clean result.
+- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Egress enforcement and direct HTTPS were verified on the restricted demo; production load and availability remain unverified.
+- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred.
+- [CVE-2026-133325](evidence/pre-production-audit/advisories.md) remains an open Tomcat dependency finding. The conditional release recommendation is scoped to the reviewed single-instance, reviewer-restricted configuration, without the affected TLS-PSK clustering path. NFR-02 and NFR-03 remain **PARTIAL** after the restricted demo acceptance.
 
 ## Future improvements
 
-Verify connection-stage protection and timeout handling under controlled conditions, measure performance under representative load, and extend static coverage where useful. The restricted AWS demonstration is documented in the [deployment and recovery record](docs/aws-deployment.md); evaluate production availability, observability, capacity, and costs separately before claiming production readiness. See the [implementation results](evidence/week-08/implementation-results.md) and [demonstration plan](evidence/week-08/week-09-demo-plan.md).
+Verify the remaining live connection-stage and timeout cases under controlled conditions, and assess availability, observability, and capacity under representative load separately. Remote repository intake and PDF reports are deferred. Private or unresolved dependency versions remain unchecked; deeper resolved-dependency coverage would require a separate design.
 
 ## Author and references
 

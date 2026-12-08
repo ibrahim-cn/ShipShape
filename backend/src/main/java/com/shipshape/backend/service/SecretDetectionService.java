@@ -32,7 +32,7 @@ public class SecretDetectionService {
     private static final Pattern URL_CREDENTIALS = Pattern.compile(
             "(?i)(?<![A-Za-z0-9])(?:jdbc:[a-z0-9]+:)?"
                     + "(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\\+srv)?|redis|rediss|amqp|amqps|https?|ftp)"
-                    + "://[^\\s/@:]+:[^\\s/@]+@"
+                     + "://[^\\s/@:]*:[^\\s/@]+@"
     );
     private static final Pattern FALLBACK_EXPRESSION = Pattern.compile(
             "\\$\\{([A-Za-z_][A-Za-z0-9_.-]{1,80})(?::-|:|-)([^}]{0,200})\\}"

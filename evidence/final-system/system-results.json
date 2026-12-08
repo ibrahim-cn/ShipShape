@@ -1,0 +1,94 @@
+{
+  "risky": {
+    "http": 200,
+    "elapsed_ms": 48.3,
+    "overall": "FAIL",
+    "coverage_complete": false,
+    "findings": 111,
+    "inventory_count": 10,
+    "modules": {
+      "DOCKERFILE": "WARNING",
+      "COMPOSE": "FAIL",
+      "SECRETS": "FAIL",
+      "ENVIRONMENT": "NOT_CHECKED",
+      "IGNORE": "WARNING",
+      "SPRING_CONFIG": "NOT_CHECKED",
+      "DEPENDENCIES": "FAIL",
+      "HEALTH_RELIABILITY": "WARNING",
+      "CI_CD": "FAIL",
+      "VULNERABILITIES": "NOT_CHECKED"
+    }
+  },
+  "corrected": {
+    "http": 200,
+    "elapsed_ms": 49.9,
+    "overall": "WARNING",
+    "coverage_complete": false,
+    "findings": 92,
+    "inventory_count": 10,
+    "modules": {
+      "DOCKERFILE": "WARNING",
+      "COMPOSE": "WARNING",
+      "SECRETS": "PASS",
+      "ENVIRONMENT": "NOT_CHECKED",
+      "IGNORE": "WARNING",
+      "SPRING_CONFIG": "NOT_CHECKED",
+      "DEPENDENCIES": "PASS",
+      "HEALTH_RELIABILITY": "PASS",
+      "CI_CD": "NOT_CHECKED",
+      "VULNERABILITIES": "NOT_CHECKED"
+    }
+  },
+  "corrected_zip": {
+    "http": 200,
+    "elapsed_ms": 17.2,
+    "overall": "WARNING",
+    "coverage_complete": false,
+    "findings": 92,
+    "inventory_count": 10,
+    "modules": {
+      "DOCKERFILE": "WARNING",
+      "COMPOSE": "WARNING",
+      "SECRETS": "PASS",
+      "ENVIRONMENT": "NOT_CHECKED",
+      "IGNORE": "WARNING",
+      "SPRING_CONFIG": "NOT_CHECKED",
+      "DEPENDENCIES": "PASS",
+      "HEALTH_RELIABILITY": "PASS",
+      "CI_CD": "NOT_CHECKED",
+      "VULNERABILITIES": "NOT_CHECKED"
+    }
+  },
+  "blocked_destination_http": 400,
+  "concurrent_uploads": [
+    [
+      {
+        "status": 200,
+        "elapsed_ms": 78.8
+      },
+      {
+        "status": 503,
+        "elapsed_ms": 20.7
+      },
+      {
+        "status": 200,
+        "elapsed_ms": 78.7
+      }
+    ],
+    [
+      {
+        "status": 200,
+        "elapsed_ms": 90.6
+      },
+      {
+        "status": 200,
+        "elapsed_ms": 86.8
+      },
+      {
+        "status": 503,
+        "elapsed_ms": 3.9
+      }
+    ]
+  ],
+  "recovered_health_http": 200
+}

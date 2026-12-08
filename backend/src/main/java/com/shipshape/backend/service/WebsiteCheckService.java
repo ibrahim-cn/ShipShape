@@ -361,9 +361,13 @@ public class WebsiteCheckService implements AutoCloseable {
             URI locUri = new URI(location);
             if (locUri.isAbsolute()) {
                 return locUri;
-            } else {
-                return base.resolve(locUri);
             }
+            if (locUri.getRawAuthority() == null && locUri.getRawPath().isEmpty() && locUri.getRawQuery() != null) {
+                // URI.resolve merges query-only references with the parent directory; HTTP retains the full path.
+                return new URI(base.getScheme() + "://" + base.getRawAuthority() + base.getRawPath() + "?" + locUri.getRawQuery()
+                        + (locUri.getRawFragment() == null ? "" : "#" + locUri.getRawFragment()));
+            }
+            return base.resolve(locUri);
         } catch (URISyntaxException e) {
             throw new BadRequestException("Invalid redirect location");
         }

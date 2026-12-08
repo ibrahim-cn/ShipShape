@@ -1,0 +1,1 @@
+Compose stop: Spring Boot logged Commencing graceful shutdown and Graceful shutdown complete.

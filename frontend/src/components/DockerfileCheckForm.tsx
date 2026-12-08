@@ -11,10 +11,11 @@ CMD ["node", "server.js"]`
 
 interface DockerfileCheckFormProps {
   onSubmit: (content: string) => void | Promise<void>
+  onEdit: () => void
   loading: boolean
 }
 
-function DockerfileCheckForm({ onSubmit, loading }: DockerfileCheckFormProps) {
+function DockerfileCheckForm({ onSubmit, onEdit, loading }: DockerfileCheckFormProps) {
   const [content, setContent] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
 
@@ -57,7 +58,7 @@ function DockerfileCheckForm({ onSubmit, loading }: DockerfileCheckFormProps) {
         name="content"
         className="dockerfile-input"
         value={content}
-        onChange={(event) => setContent(event.target.value)}
+        onChange={(event) => { setContent(event.target.value); setValidationError(null); onEdit() }}
         placeholder={DOCKERFILE_PLACEHOLDER}
         rows={14}
         spellCheck={false}

@@ -19,6 +19,43 @@ class OsvAdvisoryClientTest {
     private static final OsvAdvisoryClient.PackageVersion PACKAGE = new OsvAdvisoryClient.PackageVersion("npm", "react", "19.0.0");
 
     @Test
+    void configuredTimeoutIsBoundedAndDefaultsWithinTheAnalyzerBudget() {
+        assertEquals(Duration.ofMillis(1500), OsvAdvisoryClient.timeoutDuration(1500));
+        assertEquals(Duration.ofMillis(100), OsvAdvisoryClient.timeoutDuration(100));
+        assertEquals(Duration.ofMillis(5000), OsvAdvisoryClient.timeoutDuration(5000));
+        assertThrows(IllegalArgumentException.class, () -> OsvAdvisoryClient.timeoutDuration(99));
+        assertThrows(IllegalArgumentException.class, () -> OsvAdvisoryClient.timeoutDuration(5001));
+    }
+
+    @Test
+    void rejectsNonPositiveTimeoutsAndEmptyOrOversizedBatchesBeforeDispatch() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new OsvAdvisoryClient((request, deadline) -> null, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OsvAdvisoryClient((request, deadline) -> null, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OsvAdvisoryClient((request, deadline) -> null, Duration.ofMillis(-1)));
+        var calls = new AtomicInteger();
+        try (var client = new OsvAdvisoryClient((request, deadline) -> {
+            calls.incrementAndGet();
+            return result(200, "{\"results\":[]}");
+        }, Duration.ofSeconds(1))) {
+            assertEquals(OsvAdvisoryClient.Outcome.LIMIT, client.lookup(List.of()).outcome());
+            assertEquals(OsvAdvisoryClient.Outcome.LIMIT,
+                    client.lookup(java.util.Collections.nCopies(OsvAdvisoryClient.MAX_PACKAGES + 1, PACKAGE)).outcome());
+            assertEquals(0, calls.get());
+        }
+    }
+
+    @Test
+    void closedClientDoesNotDispatch() {
+        var client = new OsvAdvisoryClient((request, deadline) -> fail("Closed client must not dispatch"),
+                Duration.ofSeconds(1));
+        client.close();
+        assertEquals(OsvAdvisoryClient.Outcome.UNAVAILABLE, client.lookup(List.of(PACKAGE)).outcome());
+    }
+
+    @Test
     void acceptsOrderedBatchesAndDeduplicatesIdsWithoutInferringSeverityOrFix() {
         var raw = result(200, """
                 {"results":[{"vulns":[{"id":"TEST-ADVISORY-B"},{"id":"TEST-ADVISORY-A"},{"id":"TEST-ADVISORY-A"}]},{}]}

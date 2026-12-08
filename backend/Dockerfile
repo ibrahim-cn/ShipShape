@@ -4,7 +4,7 @@ COPY pom.xml ./
 COPY src/main ./src/main
 RUN mvn -B -ntp -DskipTests package
 
-FROM eclipse-temurin:17-jre@sha256:d5ba8a33c5ed157816c148ec3010926438430d197cd435324c9ef17fd86df75f
+FROM eclipse-temurin:17-jre-noble@sha256:115348f555cbf3025f5e4815e942538d642038a74976b6236cd6130f3b039004
 WORKDIR /app
 COPY --from=build /build/target/backend-0.0.1-SNAPSHOT.jar /app/shipshape.jar
 USER 10001:10001

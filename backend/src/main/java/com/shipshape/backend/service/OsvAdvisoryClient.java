@@ -4,6 +4,8 @@ import com.shipshape.backend.exception.BadRequestException;
 import com.shipshape.backend.exception.RequestCapacityException;
 import com.shipshape.backend.util.UrlValidator;
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
@@ -32,6 +34,8 @@ final class OsvAdvisoryClient implements AutoCloseable {
     static final URI ENDPOINT = URI.create("https://api.osv.dev/v1/querybatch");
     static final int MAX_RESPONSE_BYTES = 256_000;
     static final int MAX_PACKAGES = 32;
+    static final long MIN_TIMEOUT_MS = 100;
+    static final long MAX_TIMEOUT_MS = 5_000;
     private static final int MAX_IDS_PER_PACKAGE = 32;
     private static final Pattern ID = Pattern.compile("[A-Z][A-Za-z0-9_-]{2,119}");
     private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
@@ -50,17 +54,33 @@ final class OsvAdvisoryClient implements AutoCloseable {
     private final AtomicReference<WebsiteCheckDeadline> active = new AtomicReference<>();
     private volatile Long retryAfter;
 
-    OsvAdvisoryClient() {
-        this(publicTransport(), Duration.ofMillis(800));
+    @Autowired
+    OsvAdvisoryClient(@Value("${shipshape.advisories.timeout-ms:1500}") long timeoutMs) {
+        this(timeoutDuration(timeoutMs));
+    }
+
+    private OsvAdvisoryClient(Duration timeout) {
+        this(publicTransport(timeout), timeout);
     }
 
     OsvAdvisoryClient(Transport transport, Duration timeout) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("OSV timeout must be positive");
+        }
         this.transport = transport;
         this.timeout = timeout;
         watchdog.setRemoveOnCancelPolicy(true);
     }
 
-    private static Transport publicTransport() {
+    static Duration timeoutDuration(long timeoutMs) {
+        if (timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) {
+            throw new IllegalArgumentException("shipshape.advisories.timeout-ms must be between "
+                    + MIN_TIMEOUT_MS + " and " + MAX_TIMEOUT_MS);
+        }
+        return Duration.ofMillis(timeoutMs);
+    }
+
+    private static Transport publicTransport(Duration timeout) {
         var client = new PinnedWebsiteHttpTransport();
         return (request, deadline) -> {
             var resolved = InetAddress.getAllByName(ENDPOINT.getHost());
@@ -68,7 +88,7 @@ final class OsvAdvisoryClient implements AutoCloseable {
             Arrays.stream(resolved).forEach(UrlValidator::validateAddress);
             deadline.remainingNanos();
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            return client.queryOsv(resolved[0], request, deadline);
+            return client.queryOsv(resolved[0], request, timeout, deadline);
         };
     }
 

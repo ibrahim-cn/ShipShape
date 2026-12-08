@@ -529,8 +529,18 @@ public class EnvironmentConfigurationService {
                 String instruction = instructionMatcher.group(1).toUpperCase(Locale.ROOT);
                 String rest = instructionMatcher.group(2).trim();
                 String[] tokens = rest.split("\\s+");
-                for (int tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
-                    String token = tokens[tokenIndex];
+                if ("ENV".equals(instruction) && !tokens[0].contains("=")) {
+                    // The legacy form has one name followed by a single, possibly space-containing value.
+                    String name = tokens[0];
+                    if (VALID_NAME.matcher(name).matches()) {
+                        String value = rest.substring(name.length()).trim();
+                        declarations.add(new Declaration(name, file.path(), lineNumber,
+                                value.isEmpty() || "\"\"".equals(value) || "''".equals(value), false, null, null));
+                    }
+                    references.addAll(parseExpressions(line, Format.DOCKERFILE, file.path(), lineNumber, null, null));
+                    continue;
+                }
+                for (String token : tokens) {
                     int separator = token.indexOf('=');
                     if (separator > 0) {
                         String name = token.substring(0, separator);
@@ -549,15 +559,6 @@ public class EnvironmentConfigurationService {
                     if ("ARG".equals(instruction)) {
                         references.add(new Reference(
                                 token, file.path(), lineNumber, RefKind.PLAIN, false, null, null
-                        ));
-                    } else if (tokenIndex + 1 < tokens.length && !tokens[tokenIndex + 1].isEmpty()) {
-                        declarations.add(new Declaration(
-                                token, file.path(), lineNumber, false, false, null, null
-                        ));
-                        tokenIndex++;
-                    } else {
-                        declarations.add(new Declaration(
-                                token, file.path(), lineNumber, true, false, null, null
                         ));
                     }
                 }

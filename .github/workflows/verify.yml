@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/github-actions-ci]
+    branches: [main, fix/pre-production-audit]
 
 permissions:
   contents: read
@@ -35,8 +35,22 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify and package backend
+        id: backend
         working-directory: backend
         run: mvn -B -ntp clean verify
+      - name: Report safe backend failure identifiers
+        if: failure() && steps.backend.outcome == 'failure'
+        run: python deployment/ci-test-summary.py
+      - name: Retain backend verification results
+        if: always() && steps.backend.outcome != 'skipped'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: backend-verification
+          path: |
+            backend/target/surefire-reports/*.txt
+            backend/target/site/jacoco/jacoco.csv
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -56,6 +70,8 @@ jobs:
         run: python deployment/verify-compose.py --project shipshape-ci --workflow
       - name: Verify production browser workflows
         run: python frontend/tests/smoke.py --external-servers
+      - name: Verify consolidated system behavior
+        run: python deployment/final-smoke.py
       - name: Stop verification stack
         if: always()
         run: docker compose -p shipshape-ci down

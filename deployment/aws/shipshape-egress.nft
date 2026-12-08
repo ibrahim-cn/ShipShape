@@ -1,3 +1,5 @@
+# Remove only ShipShape's table as part of the same atomic transaction.
+destroy table inet shipshape_guard
 table inet shipshape_guard {
     set non_public_v4 {
         type ipv4_addr

@@ -40,3 +40,14 @@ test('oversized UTF-8 reports are rejected', () => {
   assert.throws(() => reportBlob({ ...website, result: { ...website.result,
     findings: [{ name: 'é'.repeat(MAX_REPORT_BYTES / 2) }] } }), /4 MiB/)
 })
+
+test('Dockerfile reports export findings but not submitted instructions or evidence', () => {
+  const report = makeReport({ type: 'dockerfile', analyzedAt, result: {
+    overallStatus: 'WARNING', content: 'private-fixture', findings: [{ name: 'Container User', status: 'WARNING',
+      explanation: 'No explicit user.', suggestedAction: 'Set a non-root user.', maskedEvidence: 'private-fixture' }],
+  } })
+  assert.equal(report.analysisType, 'dockerfile')
+  assert.equal(report.overallStatus, 'WARNING')
+  assert.equal(report.findings[0].recommendation, 'Set a non-root user.')
+  assert.doesNotMatch(JSON.stringify(report), /private-fixture/)
+})

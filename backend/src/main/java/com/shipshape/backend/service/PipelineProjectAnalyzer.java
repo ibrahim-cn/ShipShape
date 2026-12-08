@@ -214,10 +214,15 @@ public class PipelineProjectAnalyzer implements ProjectAnalyzer.WithInventory {
             var job = entry.getValue();
             if (!job.deploy()) continue;
             var upstream = validation(entry.getKey(), work, new HashSet<>(), new LinkedHashMap<>());
-            boolean validated = !unresolved && !upstream.unresolved()
+            boolean customSuccessCondition = github ? job.value().has("if")
+                    : job.value().has("rules") || Set.of("always", "on_failure").contains(text(job.value().field("when")));
+            boolean unverified = unresolved || upstream.unresolved() || customSuccessCondition;
+            boolean validated = !unverified
                     && (upstream.build() || job.buildBeforeDeploy()) && (upstream.test() || job.testBeforeDeploy());
-            checks.add(Rule.DEPLOY_VALIDATION, validated ? PASS : unresolved || upstream.unresolved() ? NOT_CHECKED : WARNING,
-                    validated ? "Recognizable validation is linked to the deployment." : "No complete, explicit build and test prerequisite was established for deployment.", job.value());
+            checks.add(Rule.DEPLOY_VALIDATION, validated ? PASS : unverified ? NOT_CHECKED : WARNING,
+                    validated ? "Recognizable validation is linked to the deployment." : customSuccessCondition
+                            ? "A custom deployment condition prevents verifying that validation success is required."
+                            : "No complete, explicit build and test prerequisite was established for deployment.", job.value());
             boolean environment = !text(job.value().field("environment")).isBlank()
                     || job.value().field("environment") != null && !text(job.value().field("environment").field("name")).isBlank();
             boolean gate = github ? events.equals(Set.of("workflow_dispatch")) : "manual".equals(text(job.value().field("when")));

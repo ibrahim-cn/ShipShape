@@ -1,5 +1,5 @@
-import { ApiError, postFormData } from './http'
-import { FILE_ANALYSIS_STATUSES, PROJECT_STATUSES } from '../types/projectAnalysis'
+import { ApiError, postFormData } from './http.ts'
+import { FILE_ANALYSIS_STATUSES, PROJECT_STATUSES } from '../types/projectAnalysis.ts'
 import type { ProjectAnalysisResponse, ProjectUpload } from '../types/projectAnalysis'
 
 function isRecord(value: unknown): value is Record<string, unknown> {

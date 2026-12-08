@@ -172,7 +172,6 @@ function ProjectUploadForm({ onSubmit, onEdit, loading }: ProjectUploadFormProps
       <div className="form-actions">
         <button type="submit" disabled={loading}>{loading ? 'Analyzing...' : 'Analyze Project'}</button>
       </div>
-      {loading && <p className="field-hint" role="status">Analyzing selected project files…</p>}
     </form>
   )
 }

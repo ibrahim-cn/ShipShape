@@ -1,0 +1,9 @@
+# Final system validation
+
+- Java 17 clean verification: **563 passing backend tests across 48 suites**, with zero failures, errors or skips. The JAR was packaged. The clean Linux ARM64 run from Phase 11 produced the same totals.
+- Frontend `npm ci`, **nine** scoring/export tests and the production build passed. Browser smoke on the Compose stack covered website validation, Dockerfile paste, project files and ZIP, keyboard navigation/expansion, filtering, mobile layout, provisional scoring and real JSON download.
+- [System results](system-results.json) compare the risky and corrected fixtures via real multipart and ZIP requests. Literal secret markers are absent from the full responses. All ten project modules are present; ineffective or missing coverage stays explicit, including default-disabled OSV. Mocked OSV coverage in [Task 11](../task-11/) exercises the opt-in contract without submitting package data externally.
+- [Container results](compose-results.json) record runtime limits, health, same-origin responses, the CI self-scan and a local stats sample. [Shutdown](shutdown.txt) records the observed Spring shutdown. Two bursts of three uploads exercise recovery and record measured latency; deterministic admission and lease checks are in the backend suite.
+- [Consolidated tests](../final-regression/) cover website pinning, TLS, deadlines, failures and cancellation using injected transports or loopback fixtures. The real blocked-destination smoke returns HTTP 400 without making an outbound connection. No uncontrolled load or private-network traffic was used.
+
+The measurements are from a local Docker Desktop ARM64 stack with bounded representative input. They do not establish a production latency, throughput or egress promise. NFR-02 and NFR-03 remain **PARTIAL**. See [hosted verification](../github-actions/) and the [approval-gated AWS packet](../../docs/aws-deployment.md).
