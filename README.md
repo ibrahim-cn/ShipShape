@@ -1,8 +1,8 @@
 # ShipShape — Pre-Deployment Readiness Checker
 
-ShipShape is a local web application that checks public website responses and analyzes selected project files before deployment. It reports findings with explanations, suggested actions, and explicit coverage gaps. The [published Week 7 baseline](https://github.com/ibrahim-cn/ShipShape/commit/16a3069a348d74349304d41c0d4f4d36efec8280) is the verified application described here.
+ShipShape is a web application that checks public website responses and analyzes selected project files before deployment. It reports findings with explanations, suggested actions, and explicit coverage gaps. The [published Week 7 baseline](https://github.com/ibrahim-cn/ShipShape/commit/16a3069a348d74349304d41c0d4f4d36efec8280) is the verified application described here. A restricted AWS demonstration is deployed; see [AWS deployment and recovery](docs/aws-deployment.md).
 
-[Quick start](#run-locally) · [Usage examples](#usage-examples) · [Architecture](#architecture) · [Verification and report](evidence/week-08/README.md)
+[Quick start](#run-locally) · [Usage examples](#usage-examples) · [Architecture](#architecture) · [AWS deployment](docs/aws-deployment.md) · [Verification and report](evidence/week-08/README.md)
 
 ## Problem and objectives
 
@@ -81,9 +81,9 @@ The default proxy is in [`frontend/vite.config.ts`](frontend/vite.config.ts). If
 
 From this trusted repository, run `docker compose up --build --wait`, then open [http://127.0.0.1:4173](http://127.0.0.1:4173). The frontend proxies `/api` to the backend on the Compose network; the backend has no host port. The local frontend bind is loopback-only. Set `SHIPSHAPE_PORT` to override the frontend port. Shut down this stack with `docker compose down`.
 
-Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base-image digests and install only ShipShape's own pinned build dependencies. Use a production ingress with HTTPS and enforce egress controls separately before publishing to the internet.
+Both containers run without root, capabilities, or writable root filesystems. Temporary files are bounded in tmpfs. Image stages pin base-image digests and install only ShipShape's own pinned build dependencies. The AWS demo uses Caddy for HTTPS and a host nftables policy for egress; production use would still require separate capacity, availability, and monitoring decisions.
 
-The [AWS deployment packet](docs/aws-deployment.md) documents the low-cost EC2 design, exact approval requirements, rollback, and teardown. Live deployment is pending approval.
+The [AWS deployment and recovery record](docs/aws-deployment.md) documents the deployed restricted EC2 host, direct HTTPS verification, reboot recovery, rollback, drift, costs, and teardown. Access remains restricted to approved `/32` sources.
 
 Each website check has one **10-second** deadline through the final response headers, including DNS and redirects. The checker keeps GET semantics and closes the connection without draining the body. `shipshape.limits.website-concurrency` defaults to **4** active checks and `shipshape.limits.multipart-concurrency` to **2** active uploads, with independent admission and JSON HTTP `503` on saturation. These are conservative starting points for a low-resource deployment: they bound concurrent DNS/socket work and limit simultaneous temporary files and CPU-heavy project analyses. Tune them against the instance's CPU, memory and temporary storage.
 
@@ -149,20 +149,20 @@ The [verified Week 7 record](evidence/week-07/reproducibility.txt) contains **33
 |---|---|
 | [`frontend/`](frontend/) | React interface, API clients, and dev-server proxy. |
 | [`backend/`](backend/) | Spring Boot API, analyzers, tests, and synthetic fixtures. |
-| [`api/`](api/) · [`architecture/`](architecture/) | Current API and component design, plus the historical Week 3 diagram and AWS plan. |
-| [`docs/`](docs/) | Earlier project progress notes. |
+| [`api/`](api/) · [`architecture/`](architecture/) | Current API and component design, the deployed AWS architecture, and the historical Week 3 diagram. |
+| [`docs/`](docs/) | AWS deployment and recovery record, deployment runbook, and project progress notes. |
 | [`evidence/week-07/`](evidence/week-07/) | Baseline builds, browser replay, and original screenshots. |
 | [`evidence/week-08/`](evidence/week-08/) | Report material, traceability, diagram guide, screenshot captions, and Week 9 demo plan. |
 
 ## Known limitations
 
 - Static analysis does not build images or execute uploaded files, health commands, or deployments. Dependency checks use supported manifests and lockfiles; opt-in [OSV lookups](api/api-design.md#dependency-advisory-lookup-vulnerabilities) evaluate approved direct declarations separately.
-- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. Production egress and load behavior remain unverified.
-- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred and AWS deployment is pending approval.
+- Website checks validate every DNS answer and use a direct connection pinned to one approved IP per hop, with the original hostname preserved for HTTPS verification and SNI. Native DNS and analyzers that ignore interruption can retain their bounded slots after the caller returns. The restricted AWS demo verifies egress enforcement and direct HTTPS; production load and availability remain unverified.
+- Workflow analysis does not fetch actions or includes, run jobs, or verify hosted approvals. ZIP intake reads bounded entries in memory and uses the same analyzer pipeline. Remote repository intake is deferred. AWS deployment is a single-host, reviewer-restricted demonstration, not a production service.
 
 ## Future improvements
 
-Verify connection-stage protection and timeout handling under controlled conditions, measure performance under representative load, and extend static coverage where useful. Evaluate hosting, upload limits, observability, and costs separately before claiming AWS deployment. See the [implementation results](evidence/week-08/implementation-results.md) and [demonstration plan](evidence/week-08/week-09-demo-plan.md).
+Verify connection-stage protection and timeout handling under controlled conditions, measure performance under representative load, and extend static coverage where useful. The restricted AWS demonstration is documented in the [deployment and recovery record](docs/aws-deployment.md); evaluate production availability, observability, capacity, and costs separately before claiming production readiness. See the [implementation results](evidence/week-08/implementation-results.md) and [demonstration plan](evidence/week-08/week-09-demo-plan.md).
 
 ## Author and references
 

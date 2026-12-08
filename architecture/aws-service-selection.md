@@ -1,131 +1,112 @@
-# ShipShape – AWS Service Selection
+# ShipShape – AWS service selection
 
-## 1. Overview
+## 1. Status and scope
 
-ShipShape is a Pre-Deployment Readiness Checker built with React and TypeScript on the frontend and Java with Spring Boot on the backend.
+The restricted demonstration is deployed on a single EC2 host and was accepted on 2026-12-08. This document records the architecture that was actually selected. An earlier plan proposed Amplify, API Gateway, and Lambda; it was not deployed and is retained only as an alternative below.
 
-The project requires website reachability checks, HTTP status inspection, response time measurement, HTTPS verification, selected HTTP security header checks, and static Dockerfile analysis.
+The target is a low-traffic, reviewer-restricted demonstration with one point of failure and no availability SLA. It is not a production architecture.
 
-The AWS architecture is designed to keep the application continuously accessible while minimizing infrastructure costs.
+## 2. Selected architecture
 
-## 2. Selected AWS Services
+```mermaid
+flowchart LR
+  U[Approved reviewer or operator] -->|HTTPS 443| C[Caddy on EC2]
+  U -->|SSH 22 from approved /32| H[Ubuntu 24.04 ARM64 host]
+  C -->|loopback 4173| F[Non-root Nginx frontend]
+  F -->|Docker bridge 8080| B[Spring Boot backend]
+  B -->|validated public HTTP/S| P[Public websites]
+  B -->|DNS to VPC resolver| D[VPC resolver]
+  H --- C
+  H --- F
+  H --- B
+```
 
-### 2.1 AWS Amplify Hosting
+| Layer | Selected service or component | Purpose |
+|---|---|---|
+| Compute | One `t4g.small` EC2 instance, `us-east-1a`, standard CPU credits | Runs both containers with predictable low-volume cost |
+| Storage | One encrypted 20 GiB gp3 EBS root volume, delete on termination | Host and container images; no application database |
+| Network | One VPC, public IPv4 subnet, internet gateway, default route, auto-assigned public IPv4 | IPv4-only demo path |
+| Ingress | Security group with HTTP 80 for ACME/redirect, SSH and HTTPS restricted to approved `/32` sources | Port boundary in addition to host controls |
+| TLS | Caddy with Let's Encrypt and DuckDNS A record | Direct HTTPS without a load balancer |
+| Runtime | Docker Engine, Compose v2, two pinned ARM64 images | Non-root frontend and backend with bounded resources |
+| Host firewall | nftables table `inet shipshape_guard` | Default-deny bridge egress except API, DNS, public HTTP/S, and replies |
+| Provisioning | CloudFormation stack `shipshape-demo` | Ten reviewed resources with rollback tags |
+| Metadata | IMDS disabled on the instance; no instance profile | Removes the instance-credential path |
+| Time | Amazon Time Sync at `169.254.169.123` | Certificate and log timestamp correctness |
 
-**Purpose:** Host the React and TypeScript frontend.
+The frontend is published only on host loopback port 4173. Caddy is the only public TLS listener. The backend is reachable only from the frontend over the dedicated Docker bridge; its port is not published on the host.
 
-**Reason for selection:**
-- Supports hosting web frontend applications.
-- Provides Git-based deployment workflows.
-- Reduces the need to manage frontend servers manually.
-- Supports HTTPS for the hosted application.
+## 3. Why EC2 Compose
 
-### 2.2 Amazon API Gateway – HTTP API
+The existing backend is a long-running Spring Boot application. Moving it to Lambda would require a handler/adapter, packaging changes, cold-start testing, and a different request-limit model. The project needed a reproducible demonstration, not a serverless rewrite.
 
-**Purpose:** Provide REST endpoints for communication between the frontend and backend.
+A single EC2 host with Docker Compose:
 
-**Reason for selection:**
-- Routes frontend requests to backend functions.
-- Supports an HTTP API model suitable for the project's REST endpoints.
-- Provides a managed API entry point without requiring a continuously running API server.
+- preserves the verified container images and the same runtime topology used locally;
+- keeps the application and its egress controls on one reviewable host;
+- avoids load balancer, NAT gateway, registry, and orchestration costs;
+- makes the security boundary explicit: one public TLS listener, loopback-only frontend, no published backend, and a host nftables policy.
 
-Planned endpoints:
+The trade-off is a single point of failure, manual host maintenance, and no horizontal scaling.
 
-- `POST /api/v1/website-checks`
-- `POST /api/v1/dockerfile-analysis`
+## 4. Security decisions
 
-### 2.3 AWS Lambda
+- IMDS is disabled and the instance has no IAM role. The host cannot obtain instance credentials.
+- SSH and HTTPS are restricted to approved IPv4 `/32` sources. Port 80 is public only for ACME HTTP-01 and redirects.
+- Caddy terminates TLS. HTTP is never served directly to the application.
+- Containers run non-root, with read-only root filesystems, all capabilities dropped, `no-new-privileges`, and bounded tmpfs.
+- The nftables policy is loaded before the application. It drops bridge traffic to the host and nonpublic destinations, and permits only the frontend-to-backend API, DNS to the VPC resolver, public HTTP/S, and established replies.
+- Docker IPv6 is disabled. The host is IPv4-only.
+- The bootstrap gate checks the pinned ED25519 host key and primary ENI MAC before Caddy and ShipShape start. It is fail-closed.
+- Cloud-init is configured with `ssh_deletekeys: false` because IMDS-disabled boots fall back to `DataSourceNone`.
 
-**Purpose:** Run backend processing when API requests arrive.
+The security group is an additional port boundary. It does not replace the host egress policy or application URL validation.
 
-**Reason for selection:**
-- Executes code on demand.
-- Removes the need to maintain a continuously running server.
-- Can be suitable for a project with low or unpredictable request volume.
+## 5. Cost
 
-The backend is planned to use Java. The existing Spring Boot application will need a Lambda-compatible integration and packaging approach before deployment.
+| Item | Assumption | USD / 730 h |
+|---|---|---:|
+| EC2 | `t4g.small` on demand, $0.0168/hour | 12.26 |
+| EBS | 20 GiB gp3 at $0.08/GiB-month | 1.60 |
+| Public IPv4 | $0.005/hour | 3.65 |
+| **Base estimate** | Before taxes, transfer, snapshots, monitoring, or DNS | **17.51** |
 
-### 2.4 Amazon CloudWatch
+No load balancer, NAT gateway, managed database, container registry, or orchestration control plane is used. DuckDNS and Let's Encrypt do not add an AWS charge. Billing has not been reconciled against actual usage.
 
-**Purpose:** Collect application logs and monitor backend execution.
+## 6. Alternatives considered
 
-**Reason for selection:**
-- Helps investigate request failures and timeouts.
-- Supports troubleshooting during testing and demonstration.
-- Provides visibility into Lambda execution behavior.
+### Amplify Hosting + API Gateway + Lambda
 
-Log retention and monitoring configuration will be kept cost-conscious.
+The earlier plan. It would remove host administration and could scale to zero, but the existing Spring Boot application would need a Lambda-compatible integration and new cold-start, timeout, upload, and concurrency testing. API Gateway and Lambda also change the request-size and timeout model. Not selected for this demonstration.
 
-### 2.5 AWS Budgets
+### Amazon ECS or EKS
 
-**Purpose:** Monitor AWS spending and configure cost notifications.
+Both add orchestration and cost without a requirement for multiple tasks or rolling deployment. Not selected.
 
-**Reason for selection:**
-- Helps track project spending against the available AWS credits.
-- Provides budget notifications to reduce the risk of unexpected costs.
+### AWS Fargate
 
-A budget notification is not a hard spending limit and does not automatically stop all chargeable resources.
-
-## 3. Planned Architecture
-
-1. The user accesses the frontend hosted on AWS Amplify.
-2. The frontend sends HTTPS requests to Amazon API Gateway.
-3. API Gateway invokes the appropriate AWS Lambda function.
-4. The backend validates the submitted URL before making outbound requests.
-5. Website checks or static Dockerfile analysis are performed.
-6. The backend returns structured results to the frontend.
-7. CloudWatch collects execution logs for troubleshooting.
-
-## 4. Cost Optimization
-
-The architecture prioritizes managed services that can scale with demand.
-
-The following measures are planned:
-
-- Use AWS Amplify and Lambda within applicable free usage allowances where possible.
-- Use API Gateway HTTP API instead of a more feature-rich API option when its capabilities are sufficient.
-- Avoid provisioning a database because the current project requirements do not require persistent storage.
-- Avoid Amazon EKS and other unnecessary infrastructure.
-- Configure AWS Budgets and review actual usage regularly.
-- Configure CloudWatch log retention to avoid keeping unnecessary logs indefinitely.
-- Check regional pricing, data transfer, and applicable free-tier conditions before deployment.
-
-AWS credits may offset eligible charges, but the project will not assume that every service or usage type is covered.
-
-## 5. Alternatives Considered
-
-### Amazon EC2
-
-EC2 could host the Spring Boot application in a Docker container. However, a continuously running instance can incur compute charges even when the application receives no requests. It would also require additional server administration.
-
-For this project's low-cost, continuously accessible design, Lambda is the preferred initial option.
+A comparable 1 vCPU/2 GiB ARM task is about $28.84 for compute alone at the checked rates, before registry, routing, and logging decisions. Not selected for a single low-traffic demo.
 
 ### Amazon RDS
 
-A relational database is not necessary for the current MVP because the project does not require persistent user accounts or stored analysis history.
+No persistent database is required. Not selected.
 
-RDS can be reconsidered if future requirements introduce persistent data.
+### Elastic IP or load balancer
 
-### Amazon ECS and Amazon EKS
+The demo uses one auto-assigned public IPv4 and a DuckDNS record. A stable address or managed load balancer would add cost and is not required for the restricted demonstration.
 
-Container orchestration is not required for the initial MVP. ECS or EKS would introduce additional configuration and potential costs without being necessary for the current functionality.
+## 7. Risks and limitations
 
-Docker may still be used locally for development and testing.
+- Single instance and single availability zone; no automatic failover.
+- Auto-assigned public IPv4 changes after stop/start; the DuckDNS record must be updated.
+- SSH and HTTPS are restricted to dynamic operator/reviewer `/32` addresses and may need updating.
+- The stack is drifted because approved manual ingress changes are outside the `OperatorCidr` parameter. Full instance drift detection is blocked by the execution role's missing `ssm:ListAssociations`.
+- No WAF, managed backup, centralized logging, or alerting is deployed.
+- Production load, availability, and reviewer-side HTTPS were not tested.
+- Teardown requires the authorized owner.
 
-## 6. Technical Considerations and Risks
+## 8. Decision and evidence
 
-- Spring Boot must be adapted for AWS Lambda rather than assumed to run as a conventional long-running web server.
-- Cold starts and request timeouts must be tested against the website-check response-time target.
-- Website checks must block localhost, private IP addresses, internal destinations, and unsafe redirects.
-- URL validation must account for DNS resolution and connection handling.
-- The Dockerfile analyzer must inspect uploaded text only and must never execute the uploaded file.
-- Uploaded file size and request limits must be considered when configuring API Gateway and Lambda.
-- Costs depend on region, request volume, execution duration, memory configuration, data transfer, and service-specific pricing.
+The selected architecture is one EC2 host running the verified Compose stack behind Caddy, with IMDS disabled, a fail-closed bootstrap gate, and host-level egress filtering. It is deployed and accepted as a restricted demonstration.
 
-## 7. Decision
-
-The initial deployment architecture will use AWS Amplify Hosting, Amazon API Gateway HTTP API, AWS Lambda, Amazon CloudWatch, and AWS Budgets.
-
-This combination is selected to support continuous availability while minimizing server administration and reducing idle compute costs. The architecture will be validated through deployment tests and cost monitoring before the final project demonstration.
-
-This document records the planned architecture. The services have not yet been deployed as part of this design decision.
+The live verification record is in [AWS deployment and recovery](../docs/aws-deployment.md). The final technical package contains the direct HTTPS, browser, reboot, security, egress, and CloudFormation drift evidence under `aws/live-acceptance-2026-12-08/`.
