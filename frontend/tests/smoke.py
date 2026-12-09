@@ -53,6 +53,8 @@ def run(page, screenshot):
             errors.append(message.text)
     page.on('console', record_console)
     page.goto('http://127.0.0.1:4173')
+    expect(page.get_by_role('heading', name='Check before you ship.')).to_be_visible()
+    page.get_by_role('tab', name='Website Check').click()
     page.get_by_role('textbox', name='Website URL').fill('https://invalid host')
     with page.expect_response('**/api/checks/website') as response:
         page.get_by_role('button', name='Check Website').click()
@@ -115,7 +117,7 @@ def run(page, screenshot):
     page.get_by_label('Severity', exact=True).select_option('INFO')
     query = page.get_by_role('searchbox', name='Search findings')
     query.fill('HEALTH-004')
-    result = page.locator('[aria-label="Project findings"] li')
+    result = page.get_by_role('table', name='Project findings').locator('tbody tr')
     expect(result).to_have_count(1)
     summary = result.locator('summary')
     summary.focus()

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/pre-production-audit, feature/aws-deployment-recovery]
+    branches: [main, fix/pre-production-audit, feature/aws-deployment-recovery, feature/professional-ui-redesign]
 
 permissions:
   contents: read

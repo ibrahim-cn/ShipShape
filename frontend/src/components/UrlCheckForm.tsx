@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from './ui'
 
 interface UrlCheckFormProps {
   onSubmit: (url: string) => void | Promise<void>
@@ -39,12 +40,13 @@ function UrlCheckForm({ onSubmit, onEdit, loading }: UrlCheckFormProps) {
           spellCheck={false}
           disabled={loading}
           aria-invalid={validationError ? true : undefined}
-          aria-describedby={validationError ? 'url-error' : undefined}
+          aria-describedby={validationError ? 'website-hint url-error' : 'website-hint'}
         />
-        <button type="submit" disabled={loading}>
-          {loading ? 'Checking...' : 'Check Website'}
+        <button className="button button-primary" type="submit" disabled={loading}>
+          {loading ? 'Checking...' : 'Check Website'}<Icon name="arrow" />
         </button>
       </div>
+      <p className="field-hint" id="website-hint">ShipShape checks the response headers. Private or internal targets are rejected.</p>
       {validationError && (
         <p className="field-error" id="url-error" role="alert">
           {validationError}

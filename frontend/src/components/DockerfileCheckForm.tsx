@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from './ui'
 
 const MAX_DOCKERFILE_LENGTH = 100_000
 
@@ -60,13 +61,13 @@ function DockerfileCheckForm({ onSubmit, onEdit, loading }: DockerfileCheckFormP
         value={content}
         onChange={(event) => { setContent(event.target.value); setValidationError(null); onEdit() }}
         placeholder={DOCKERFILE_PLACEHOLDER}
-        rows={14}
+        rows={11}
         spellCheck={false}
         disabled={loading}
         aria-invalid={validationError ? true : undefined}
         aria-describedby={describedBy}
       />
-      <p className="field-hint dockerfile-safety-note">
+      <p className="field-hint dockerfile-safety-note"><Icon name="shield" />
         The Dockerfile is analyzed as text and is never executed.
       </p>
       {validationError && (
@@ -75,8 +76,8 @@ function DockerfileCheckForm({ onSubmit, onEdit, loading }: DockerfileCheckFormP
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" disabled={loading}>
-          {loading ? 'Analyzing...' : 'Analyze Dockerfile'}
+        <button className="button button-primary" type="submit" disabled={loading}>
+          {loading ? 'Analyzing...' : 'Analyze Dockerfile'}<Icon name="arrow" />
         </button>
       </div>
     </form>

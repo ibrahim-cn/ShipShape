@@ -1,6 +1,7 @@
 import type { WebsiteCheckResponse } from '../types/websiteCheck'
 import type { ReadinessStatus, StatusTone } from '../utils/status'
 import { getStatusTone, normalizeStatus } from '../utils/status'
+import { Badge } from './ui'
 
 interface CheckResultProps {
   result: WebsiteCheckResponse
@@ -41,7 +42,7 @@ function CheckResult({ result }: CheckResultProps) {
         ? 'Enabled'
         : 'Disabled'
       : 'Not available'
-  const schemeSummary = `${result.submittedUrlScheme || 'Not available'} -> ${result.finalUrlScheme || 'Not available'}`
+  const schemeSummary = `${result.submittedUrlScheme || 'Not available'} → ${result.finalUrlScheme || 'Not available'}`
   const reachabilityStatus =
     typeof result.reachable === 'boolean'
       ? result.reachable
@@ -56,7 +57,7 @@ function CheckResult({ result }: CheckResultProps) {
           <p className="result-eyebrow">Readiness result</p>
           <h2>{getResultTitle(overallStatus)}</h2>
         </div>
-        <span className={`badge badge-${overallTone}`}>{overallStatus}</span>
+        <Badge status={overallStatus} />
       </header>
 
       <section className="result-section" aria-labelledby="website-overview-heading">
@@ -163,6 +164,7 @@ function CheckResult({ result }: CheckResultProps) {
                     <h4>{finding.name || 'Untitled finding'}</h4>
                     <span className={`badge badge-${findingTone}`}>{findingStatus}</span>
                   </div>
+                  <p className="finding-meta">{[typeof finding.ruleId === 'string' ? finding.ruleId : null, finding.severity].filter(Boolean).join(' · ')}</p>
                   <p>{finding.explanation || 'No explanation was provided.'}</p>
                   <p className="finding-action">
                     <strong>Suggested action:</strong>{' '}

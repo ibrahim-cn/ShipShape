@@ -1,6 +1,7 @@
 import type { DockerfileAnalysisResponse } from '../types/dockerfileAnalysis'
 import type { ReadinessStatus } from '../utils/status'
 import { getStatusTone, normalizeStatus } from '../utils/status'
+import { Badge } from './ui'
 
 interface DockerfileResultProps {
   result: DockerfileAnalysisResponse
@@ -51,7 +52,7 @@ function DockerfileResult({ result }: DockerfileResultProps) {
           <p className="result-eyebrow">Dockerfile analysis</p>
           <h2 id="dockerfile-result-heading">{getResultTitle(overallStatus)}</h2>
         </div>
-        <span className={`badge badge-${overallTone}`}>{overallStatus}</span>
+        <Badge status={overallStatus} />
       </header>
 
       <section className="result-section" aria-labelledby="dockerfile-summary-heading">
@@ -81,6 +82,7 @@ function DockerfileResult({ result }: DockerfileResultProps) {
             <dt>Failed checks</dt>
             <dd>{counts.FAIL}</dd>
           </div>
+          <div className="result-item"><dt>Not checked</dt><dd>{counts.NOT_CHECKED}</dd></div>
         </dl>
 
         <p className="result-note">Static text analysis only; the Dockerfile was not executed.</p>
@@ -106,6 +108,7 @@ function DockerfileResult({ result }: DockerfileResultProps) {
                     <h4>{finding.name || 'Untitled finding'}</h4>
                     <span className={`badge badge-${findingTone}`}>{findingStatus}</span>
                   </div>
+                  <p className="finding-meta">{[typeof finding.ruleId === 'string' ? finding.ruleId : null, finding.severity].filter(Boolean).join(' · ')}</p>
                   <p>{finding.explanation || 'No explanation was provided.'}</p>
                   <p className="finding-action">
                     <strong>Suggested action:</strong>{' '}

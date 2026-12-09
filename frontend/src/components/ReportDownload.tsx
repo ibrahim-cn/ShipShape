@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { reportBlob, type ReportSource } from '../utils/reportExport'
+import { Icon } from './ui'
 
 export default function ReportDownload({ source }: { source: ReportSource }) {
   const [error, setError] = useState('')
@@ -23,8 +24,8 @@ export default function ReportDownload({ source }: { source: ReportSource }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  return <div className="form-actions">
+  return <div className="report-download">
     {error && <p className="field-error" role="alert">{error}</p>}
-    <button type="button" onClick={download}>Download JSON report</button>
+    <button className="button button-secondary" type="button" onClick={download}><Icon name="download" /> Download JSON report</button>
   </div>
 }

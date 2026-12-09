@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ShipShape">
-  <rect width="64" height="64" rx="14" fill="#1f2933"/>
-  <text x="32" y="41" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" text-anchor="middle">SS</text>
+  <rect width="64" height="64" rx="15" fill="#163447"/>
+  <path d="M31 11 15 34h16V11Z" fill="#85e6cd"/>
+  <path d="M35 16v18h13L35 16Z" fill="#d6faf0"/>
+  <path d="M12 39h40L44 51H21L12 39Z" fill="#5dd6bc"/>
 </svg>
